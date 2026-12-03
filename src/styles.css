@@ -2507,7 +2507,15 @@ code {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  /*
+   * `safe`: when the question is taller than its room, it overflows downward
+   * only. Plain `center` split the overflow, so the readings rose over the
+   * card's top edge and the pills (seen at 390x844 once handwriting
+   * candidates appeared, and after a reveal). It also hid the overflow from
+   * `useFitToBox`, because what sticks out above a box is not in its
+   * `scrollHeight`: the prompt measured 34 of 34 px and was never shrunk.
+   */
+  justify-content: safe center;
 }
 
 /* The verdict and everything after it belong with the dock, not the slack. */
