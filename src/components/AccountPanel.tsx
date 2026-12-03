@@ -117,6 +117,8 @@ export function AccountPanel({ user }: { user: User }) {
       >
         {signingOut ? 'Signing out…' : 'Sign out'}
       </button>
+      {/* Both apps live on one origin and share one Firebase sign-in. */}
+      <p className="card__hint">Signs you out of Kanjiba and Nexo on this device.</p>
     </section>
   );
 }

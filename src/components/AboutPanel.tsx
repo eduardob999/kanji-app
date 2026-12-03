@@ -16,6 +16,9 @@ import { AppMark } from './AppMark';
 
 const REPO = 'https://github.com/eduardob999/kanji-app';
 
+/** From `node scripts/build-sentence-authors.mjs`, which prints it. */
+const TATOEBA_CONTRIBUTORS = 378;
+
 interface CreditProps {
   what: string;
   href: string;
@@ -135,6 +138,38 @@ export function AboutPanel() {
         Full notices in <a href={`${REPO}/blob/main/LICENSES.md`} rel="noreferrer">LICENSES.md</a>.
       </p>
 
+      <h2 className="card__subtitle">Sources and licences</h2>
+      <dl className="eco-sources">
+        <dt>Tatoeba contributors</dt>
+        <dd>
+          Two in three quiz sentences have a named author, {TATOEBA_CONTRIBUTORS} Tatoeba members in
+          all, and every sentence links to its page. The{' '}
+          <a href={`${REPO}/blob/main/public/tatoeba-authors.json`} rel="noreferrer">
+            list of authors by sentence
+          </a>{' '}
+          covers every sentence that has one; the rest are unowned on Tatoeba.
+        </dd>
+        <dt>JMdict data and how it is kept current</dt>
+        <dd>
+          The commonness tiers, the meanings of the 338 added words and the archaic-word filter
+          come from JMdict (the copy in jamdict-data 1.5) and were built on 7 October 2026. To
+          refresh them: take the current JMdict release from the EDRDG, run{' '}
+          <code>scripts/build-commonness.py</code> and <code>scripts/build-bank.py</code> against
+          it, review the changed rows, and rebuild the decks. The JMdict data stays under CC BY-SA
+          4.0; no copyright is claimed over it.
+        </dd>
+        <dt>Kanji list</dt>
+        <dd>
+          The 2,211 kanji with their readings and meanings came over from the predecessor app, and
+          where that list came from originally is not recorded.
+        </dd>
+        <dt>JLPT</dt>
+        <dd>
+          Levels are used only to group material. Kanjiba is not affiliated with or endorsed by the
+          Japan Foundation or JEES, and contains no JLPT test questions.
+        </dd>
+      </dl>
+
       <h2 className="card__subtitle">Your data</h2>
       <dl className="datalist">
         <div className="datalist__row">
@@ -149,7 +184,7 @@ export function AboutPanel() {
         </div>
         <div className="datalist__row">
           <dt>Shared with</dt>
-          <dd>Guitar Practice Companion</dd>
+          <dd>Nexo and Guitar Practice Companion</dd>
         </div>
       </dl>
       <p className="card__hint">
@@ -159,7 +194,9 @@ export function AboutPanel() {
           Guitar Practice Companion
         </a>{' '}
         so that one sign-in covers both — they are the same browser origin. The two apps write to
-        separate collections and neither can overwrite the other’s.
+        separate collections and neither can overwrite the other’s. Nexo, on the same origin, shares
+        the sign-in too, and Kanjiba keeps one small summary for it (how much is due, today’s count
+        and your streak) so Nexo can show it without reading your history.
       </p>
       <p className="card__hint">
         Speech happens on your device through the browser’s own voice; no audio is recorded or
