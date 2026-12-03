@@ -32,6 +32,8 @@ import { FillInPanel } from '../quizzes/FillInPanel';
 import { AudioPanel } from '../quizzes/AudioPanel';
 import { PracticePanel } from '../quizzes/PracticePanel';
 import { VocabReadingPanel } from '../quizzes/VocabReadingPanel';
+import { BackToNexo } from '../eco/BackToNexo';
+import { useEcoSummary } from '../eco/useEcoSummary';
 
 /**
  * The app shell: one screen at a time, and the way between them.
@@ -57,6 +59,10 @@ export function AppShell({ user }: AppShellProps) {
   // built up, in idle time after the app has settled. Mounted here so it runs
   // once per launch rather than once per screen that happens to want it.
   useModelFit(user, profile?.kanjiba.adaptive ?? EMPTY_MODEL);
+
+  // The small summary Nexo shows on its Today screen. Writes only, from the
+  // local cache; see storage/ecoSummary.ts.
+  useEcoSummary(user, profile);
 
   // Paints the app in the chosen accent, both themes at once. Here rather than
   // on the Appearance screen, so the colour is the app's and not that screen's.
@@ -154,6 +160,7 @@ export function AppShell({ user }: AppShellProps) {
             {node.title}
           </span>
         )}
+        <BackToNexo />
         {/*
           Silent when there is nothing to say.
           

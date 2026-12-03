@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isEcoSummary } from '../eco/contract';
+
+/*
+ * The SDK is replaced by spies so the test can prove the one property that
+ * matters for the shared read quota: building and writing the summary makes
+ * no server read. Only the local-cache read and the write may be called.
+ */
+const sdk = vi.hoisted(() => ({
+  getDocsFromCache: vi.fn(),
+  setDoc: vi.fn(async (..._args: unknown[]) => undefined),
+  getDoc: vi.fn(),
+  getDocs: vi.fn(),
+  getDocFromServer: vi.fn(),
+  getDocsFromServer: vi.fn(),
+  onSnapshot: vi.fn(),
+  collection: vi.fn((...path: unknown[]) => ({ path: path.slice(1).join('/') })),
+  doc: vi.fn((...path: unknown[]) => ({ path: path.slice(1).join('/') })),
+}));
+vi.mock('firebase/firestore', () => sdk);
+vi.mock('../firebase', () => ({ db: {} }));
+
+const { maybeWriteEcoSummary, shouldWriteEco, ecoItemsFromBuckets, ECO_THROTTLE_MS } = await import('./ecoSummary');
+
+const HOUR = 3_600_000;
+const now = Date.now();
+const bucket = (items: Record<string, unknown>) => ({ data: () => ({ items }) });
+
+describe('eco summary writer', () => {
+  beforeEach(() => {
+    for (const fn of Object.values(sdk)) fn.mockClear();
+    localStorage.clear?.();
+  });
+
+  it('reads only the local cache, writes users/{uid}/eco/kanjiba, and makes no server read', async () => {
+    sdk.getDocsFromCache.mockResolvedValueOnce({
+      empty: false,
+      docs: [bucket({ a: { s: 1, d: 5, due: now - HOUR, last: now - 2 * HOUR, r: 3 } })],
+    });
+    const written = await maybeWriteEcoSummary('u1', 'round-end', { appVersion: '0.1.0' });
+    expect(isEcoSummary(written)).toBe(true);
+    expect(written?.dueNow).toBe(1);
+    expect(sdk.getDocsFromCache).toHaveBeenCalledTimes(1);
+    expect(sdk.setDoc).toHaveBeenCalledTimes(1);
+    expect(sdk.setDoc.mock.calls[0]?.[0]).toEqual({ path: 'users/u1/eco/kanjiba' });
+    for (const read of [sdk.getDoc, sdk.getDocs, sdk.getDocFromServer, sdk.getDocsFromServer, sdk.onSnapshot]) {
+      expect(read).not.toHaveBeenCalled();
+    }
+  });
+
+  it('writes nothing over a cold cache', async () => {
+    sdk.getDocsFromCache.mockResolvedValueOnce({ empty: true, docs: [] });
+    expect(await maybeWriteEcoSummary('u1', 'open', { appVersion: 'x' })).toBeNull();
+    expect(sdk.setDoc).not.toHaveBeenCalled();
+  });
+
+  it('never throws into the app when the cache read fails', async () => {
+    sdk.getDocsFromCache.mockRejectedValueOnce(new Error('offline, no cache'));
+    await expect(maybeWriteEcoSummary('u1', 'hidden', { appVersion: 'x' })).resolves.toBeNull();
+  });
+
+  it('parses only well-formed records from the buckets', () => {
+    const items = ecoItemsFromBuckets([
+      bucket({ a: { due: 1, last: 2, r: 4 }, b: { due: 'x' }, c: null, d: { due: 3, last: 4 } }),
+      { data: () => undefined },
+    ]);
+    expect(items).toEqual([{ due: 1, last: 2, reps: 4 }, { due: 3, last: 4, reps: 1 }]);
+  });
+});
+
+describe('shouldWriteEco', () => {
+  const s = { v: 1, dueNow: 3 } as never;
+  const t = s as { dueNow: number };
+  const other = { ...t, dueNow: 4 } as never;
+
+  it('always writes a changed summary at round end, even inside the throttle', () => {
+    expect(shouldWriteEco('round-end', { at: now - 1000, last: s }, other, now)).toBe(true);
+    expect(shouldWriteEco('round-end', { at: now - 1000, last: s }, s, now)).toBe(false);
+  });
+
+  it('holds hidden-page writes to one per ten minutes, and only when something changed', () => {
+    expect(shouldWriteEco('hidden', { at: now - ECO_THROTTLE_MS + 1, last: s }, other, now)).toBe(false);
+    expect(shouldWriteEco('hidden', { at: now - ECO_THROTTLE_MS - 1, last: s }, other, now)).toBe(true);
+    expect(shouldWriteEco('hidden', { at: now - 10 * HOUR, last: s }, s, now)).toBe(false);
+  });
+
+  it('writes on open only when this device has not written for six hours', () => {
+    expect(shouldWriteEco('open', null, s, now)).toBe(true);
+    expect(shouldWriteEco('open', { at: now - HOUR, last: s }, other, now)).toBe(false);
+    expect(shouldWriteEco('open', { at: now - 7 * HOUR, last: s }, s, now)).toBe(true);
+  });
+});
