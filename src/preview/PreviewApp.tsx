@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AboutPanel } from '../components/AboutPanel';
 import { WordListPanel } from '../components/WordListPanel';
 import { AccountPanel } from '../components/AccountPanel';
@@ -6,6 +6,7 @@ import { BrowsePanel } from '../components/BrowsePanel';
 import { InputMethodPanel } from '../components/InputMethodPanel';
 import { ProgressPanel } from '../components/ProgressPanel';
 import { useTheme } from '../hooks/useTheme';
+import { useFitToBox } from '../hooks/useFitToBox';
 import { AppearancePanel } from '../components/AppearancePanel';
 import { SchedulerPanel } from '../components/SchedulerPanel';
 import { SoundPanel } from '../components/SoundPanel';
@@ -20,6 +21,7 @@ import { AnswerInput } from '../input/AnswerInput';
 import { AHEAD_SUFFIX, EMPTY_SUFFIX, previewUser } from './fixtures';
 import { EcoPreview } from './EcoPreview';
 import { BackToNexo } from '../eco/BackToNexo';
+import { StrokeOrder } from '../components/StrokeOrder';
 
 /**
  * The answer inputs on their own.
@@ -31,9 +33,13 @@ import { BackToNexo } from '../eco/BackToNexo';
  */
 function InputPreview({ method }: { method: 'handwriting' | 'choice' }) {
   const [value, setValue] = useState('');
+  // The same fitting QuizFrame does, so the candidate row squeezing the
+  // prompt looks here the way it looks in a real question.
+  const promptRef = useRef<HTMLDivElement>(null);
+  useFitToBox(promptRef, method);
   return (
     <section className="card quiz">
-      <div className="quiz__prompt">
+      <div className="quiz__prompt" ref={promptRef}>
         <p className="quiz__readings" lang="ja">
           ド・ト・つち
         </p>
@@ -59,6 +65,32 @@ function InputPreview({ method }: { method: 'handwriting' | 'choice' }) {
             Check
           </button>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The kanji-writing reveal with a fixed character.
+ *
+ * The real reveal (the writing screen, then "I don't know") shows whichever
+ * kanji the planner picks, which is fine for checking it works and useless for
+ * comparing frames of the animation. This one is always 漢, 13 strokes.
+ */
+function StrokePreview() {
+  return (
+    <section className="card quiz">
+      <div className="quiz__prompt">
+        <p className="quiz__readings" lang="ja">
+          カン
+        </p>
+        <p className="quiz__gloss">Sino-; China</p>
+      </div>
+      <p className="verdict verdict--wrong" role="status">
+        漢
+      </p>
+      <div className="quiz__reveal">
+        <StrokeOrder character="漢" />
       </div>
     </section>
   );
@@ -128,6 +160,7 @@ const SCREENS = {
   suggest: ['Send a word list', () => <WordListPanel />],
   about: ['About', () => <AboutPanel />],
   eco: ['Nexo summary', () => <EcoPreview />],
+  strokes: ['Stroke order', () => <StrokePreview />],
   handwriting: ['Handwriting input', () => <InputPreview method="handwriting" />],
   choice: ['Multiple choice input', () => <InputPreview method="choice" />],
   signin: ['Sign in', () => <SignInScreen />],

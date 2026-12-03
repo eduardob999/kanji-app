@@ -6,6 +6,7 @@ import type { QuizMode } from '../domain/modes';
 import { blankOut, chooseSentence, markWord, pickExamples, type Sentence } from '../domain/sentences';
 import type { PlannedQuestion } from '../domain/sessionPlanner';
 import { announcedSequence, speakSequence, stopSpeaking } from '../audio/speech';
+import { StrokeOrder } from '../components/StrokeOrder';
 
 /**
  * What each of the four question types looks like, in one place.
@@ -234,22 +235,20 @@ export function quizDefinitions(context: QuizContext): Record<QuizMode, QuizDefi
         </>
       ),
       renderReveal: (item) => (
-        <dl className="datalist">
-          <div className="datalist__row">
-            <dt>Character</dt>
-            <dd className="datalist__surface" lang="ja">
-              {asKanji(item).kanji}
-            </dd>
-          </div>
-          <div className="datalist__row">
-            <dt>Readings</dt>
-            <dd lang="ja">{asKanji(item).readings.join('・')}</dd>
-          </div>
-          <div className="datalist__row">
-            <dt>Meaning</dt>
-            <dd>{asKanji(item).meaning || '—'}</dd>
-          </div>
-        </dl>
+        <>
+          <StrokeOrder character={asKanji(item).kanji} />
+          {/* No Character row: the figure above is the character, drawn. */}
+          <dl className="datalist">
+            <div className="datalist__row">
+              <dt>Readings</dt>
+              <dd lang="ja">{asKanji(item).readings.join('・')}</dd>
+            </div>
+            <div className="datalist__row">
+              <dt>Meaning</dt>
+              <dd>{asKanji(item).meaning || '—'}</dd>
+            </div>
+          </dl>
+        </>
       ),
       renderExamples: (item) => <ExampleWords index={context.examples} surface={asKanji(item).kanji} />,
     },

@@ -42,6 +42,7 @@ Kanji Canvas's reference patterns derive from
 [KanjiVG](https://kanjivg.tagaini.net/), © Ulrich Apel, released under
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The patterns in
 `public/strokes/` are therefore a derivative work and carry the same terms.
+The stroke-order figures in `public/strokes/order/` are KanjiVG's own paths, unmodified apart from selection and sharding (`scripts/build-stroke-order.mjs`), under the same licence.
 
 ## Tatoeba — example sentences
 
