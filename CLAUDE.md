@@ -62,9 +62,18 @@ the file header; do not "simplify" it back.
 
 ## The rules are shared with GHAPP
 
-`firestore.rules` here and in GHAPP are character-for-character identical in
-their rule bodies, and both apps point at the same Firebase project. Two
-consequences:
+`firestore.rules` here and in GHAPP carry the same rule bodies (the comments
+differ), and both apps point at the same Firebase project. GHAPP's copy is the
+published one; this copy was resynced from it on 2026-12-03, when it was found
+to lack the households block. Check it rather than trust this sentence; the
+command prints nothing when the two agree:
+
+```bash
+diff <(sed 's://.*::' ../GHAPP/firestore.rules | tr -d ' \t' | grep -v '^$') \
+     <(sed 's://.*::' firestore.rules | tr -d ' \t' | grep -v '^$')
+```
+
+Two consequences:
 
 - **A rules change is a security change for two apps, not one.** Publishing with
   `firebase deploy --only firestore:rules` from either repo overwrites what the
