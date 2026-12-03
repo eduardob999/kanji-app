@@ -78,9 +78,11 @@ function InputPreview({ method }: { method: 'handwriting' | 'choice' }) {
  * comparing frames of the animation. This one is always 漢, 13 strokes.
  */
 function StrokePreview() {
+  const promptRef = useRef<HTMLDivElement>(null);
+  useFitToBox(promptRef, 'strokes');
   return (
     <section className="card quiz">
-      <div className="quiz__prompt">
+      <div className="quiz__prompt" ref={promptRef}>
         <p className="quiz__readings" lang="ja">
           カン
         </p>

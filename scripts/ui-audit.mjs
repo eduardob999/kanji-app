@@ -93,7 +93,7 @@ const VIEWPORTS = [
 const SCREENS = [
   'practice', 'summary', 'sync', 'practice-silent', 'reading', 'writing', 'fill', 'audio',
   'browse', 'progress', 'scheduler', 'input', 'sound', 'account', 'suggest', 'about', 'signin',
-  'handwriting', 'choice',
+  'handwriting', 'choice', 'strokes',
   /*
    * The same screens on a brand-new account.
    *
@@ -912,7 +912,11 @@ function inspect(minTap, minFont) {
     );
     if (hasOwnText) {
       const style = getComputedStyle(el);
-      const size = parseFloat(style.fontSize);
+      // SVG text is sized in the drawing's own units; what a reader sees is
+      // that times the drawing's scale (the stroke-order numbers: 7.4 units in
+      // a 109-unit figure drawn 184 px wide).
+      const scale = el instanceof SVGGraphicsElement ? (el.getScreenCTM()?.a ?? 1) : 1;
+      const size = parseFloat(style.fontSize) * scale;
       if (size < minFont) {
         smallText.push({ el: describe(el), size: Math.round(size * 10) / 10 });
       }
