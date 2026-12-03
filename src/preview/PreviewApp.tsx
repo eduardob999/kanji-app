@@ -18,6 +18,8 @@ import { PracticePanel, SessionSummary } from '../quizzes/PracticePanel';
 import { VocabReadingPanel } from '../quizzes/VocabReadingPanel';
 import { AnswerInput } from '../input/AnswerInput';
 import { AHEAD_SUFFIX, EMPTY_SUFFIX, previewUser } from './fixtures';
+import { EcoPreview } from './EcoPreview';
+import { BackToNexo } from '../eco/BackToNexo';
 
 /**
  * The answer inputs on their own.
@@ -125,6 +127,7 @@ const SCREENS = {
   account: ['Account', () => <AccountPanel user={previewUser} />],
   suggest: ['Send a word list', () => <WordListPanel />],
   about: ['About', () => <AboutPanel />],
+  eco: ['Nexo summary', () => <EcoPreview />],
   handwriting: ['Handwriting input', () => <InputPreview method="handwriting" />],
   choice: ['Multiple choice input', () => <InputPreview method="choice" />],
   signin: ['Sign in', () => <SignInScreen />],
@@ -221,6 +224,7 @@ export function PreviewApp() {
     <div className="screen">
       <header className="topbar">
         <span className="topbar__where">{SCREENS[screen][0]}</span>
+        <BackToNexo />
         {/*
           One chip, because the real header shows at most one — and rendering
           both wrapped the header onto a second line at 360px, which took

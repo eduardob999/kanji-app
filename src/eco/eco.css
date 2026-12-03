@@ -1,0 +1,37 @@
+/*
+ * Kanjiba's side of the shared design language: its brand mapped onto the
+ * --eco-* slots, and the few shared pieces it renders. Loaded after
+ * tokens.css. `:root.eco` outranks the tokens' dark-scheme selectors, so the
+ * mapping holds in both themes.
+ */
+:root.eco {
+  --eco-brand: var(--accent);
+  --eco-brand-ink: var(--accent);
+  --eco-on-brand: var(--on-accent);
+  --eco-nav-height: var(--tabbar-height, 4.6rem);
+  --eco-keyboard-inset: var(--keyboard-inset);
+}
+
+/* Back to Nexo: only when opened from Nexo. 44 px tall, same outline language as the sync chip. */
+.eco-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--eco-space-3);
+  flex: none;
+  min-block-size: var(--eco-target);
+  padding-inline: var(--eco-space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--eco-dur-tap) var(--eco-ease-std);
+}
+.eco-back:hover { background: var(--accent-wash); }
+.eco-back:active { transform: scale(0.97); }
+
+/* The sources list on About: a quiet definition list. */
+.eco-sources { display: grid; gap: var(--eco-space-4); margin: 0; }
+.eco-sources dt { font-weight: 600; }
+.eco-sources dd { margin: 0 0 var(--eco-space-4); color: var(--text-muted); }
