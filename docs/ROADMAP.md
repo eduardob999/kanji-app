@@ -134,3 +134,10 @@ Worth doing when there is reason to:
   and react-dom, plus re2js which firestore hard-depends on; the app's own code
   is under 150 kB of it. Splitting would defer parse rather than bytes, and the
   service worker precaches everything anyway.
+- **Name the Tatoeba author on the sentence reveal.** `public/tatoeba-authors.json`
+  (built by `scripts/build-sentence-authors.mjs`, never by rebuilding a pack)
+  maps each sentence id to its author; About links it today. Showing "by
+  <user>" beside each sentence is a small change in `src/quizzes/definitions.tsx`.
+- **An update cadence for the JMdict data.** About states the refresh
+  procedure and the build date (7 October 2026); how often to run it is open.
+- **Trace `data/Kanji.csv`.** Its source is unrecorded, which About says.
