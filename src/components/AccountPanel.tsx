@@ -58,8 +58,10 @@ export function AccountPanel({ user }: { user: User }) {
 
       <p className="card__hint">
         This shares a Firebase project with Guitar Practice Companion — both apps are served from
-        the same domain, so one sign-in covers both. Kanjiba only ever writes to{' '}
-        <code>reviews</code> and to its own corner of your profile.
+        the same domain, so one sign-in covers both. Kanjiba writes only under your own user:{' '}
+        <code>reviews</code>, <code>reviewLog</code>, <code>settings/background</code>, its own
+        corner of your profile, and <code>eco/kanjiba</code>, a small summary (what is due,
+        today&apos;s count, the streak) that Nexo reads.
       </p>
 
       {error ? (
