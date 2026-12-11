@@ -83,3 +83,33 @@ describe('buildEcoSummary', () => {
     expect(sameSummary(a, { ...a, dueNow: 9 })).toBe(false);
   });
 });
+
+describe('buildEcoSummary with the backlog buffer', () => {
+  it('reports the buffered day and the extras, with the headline in numbers', () => {
+    const items = [...Array.from({ length: 60 }, () => item(-DAY)), ...Array.from({ length: 10 }, () => item(5 * DAY))];
+    const s = buildEcoSummary(
+      {
+        items,
+        log: [t - HOUR],
+        appVersion: 'x',
+        backlog: { buffered: 4212, clearBy: '2027-03-14', planTarget: 120, planDay: '2026-12-03', noNew: true },
+      },
+      now,
+    );
+    expect(isEcoSummary(s)).toBe(true);
+    expect(s.dueNow).toBe(60);
+    expect(s.newToday).toBe(0);
+    expect(s.headline).toBe('60 today · 4,212 in buffer, clear by 14 Mar');
+    expect(s).toMatchObject({ buffered: 4212, bufferClearBy: '2027-03-14', todayTarget: 120, todayDone: 1, planDay: '2026-12-03' });
+  });
+
+  it('falls back to its own pacing for the target with no plan', () => {
+    const s = buildEcoSummary(
+      { items: [item(-DAY)], log: [], appVersion: 'x', newPerDay: 4, backlog: { buffered: 0, clearBy: null, planTarget: null, planDay: null } },
+      now,
+    );
+    expect(s.todayTarget).toBe(5);
+    expect(s.planDay).toBeNull();
+    expect(s.headline).toBe('1 due, 4 new');
+  });
+});

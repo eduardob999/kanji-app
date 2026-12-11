@@ -425,6 +425,34 @@ code {
   color: var(--text-muted);
 }
 
+/* The Backlog section in Progress. */
+.backlog__hint {
+  margin: -8px 0 16px;
+}
+
+.backlog__confirm {
+  margin: 0 0 12px;
+  color: var(--text);
+}
+
+.backlog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.backlog__actions .button {
+  flex: 1 1 8rem;
+}
+
+/* Nexo's line for today, above the practice tally. */
+.practice__plan {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
 /* Sign-in ----------------------------------------------------------------- */
 
 .signin {

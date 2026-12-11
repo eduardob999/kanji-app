@@ -1,7 +1,11 @@
 import { collection, doc, getDocsFromCache, setDoc, type DocumentData } from 'firebase/firestore';
 import { db } from '../firebase';
 import { buildEcoSummary, sameSummary, type EcoItem } from '../domain/ecoSummary';
-import { isEcoSummary, type EcoSummary } from '../eco/contract';
+import { computeBacklog, fallbackCapacity, memoryKey, type BacklogEntry, type BufferSetting } from '../domain/backlog';
+import { isLevel } from '../domain/items';
+import { parseBucketId } from '../domain/modes';
+import { isEcoSummary, planFor, type EcoStudyPlan, type EcoSummary } from '../eco/contract';
+import { readBufferSettingFromCache, readPlanFromCache } from './backlog';
 
 /**
  * Writes `users/{uid}/eco/kanjiba`, the summary Nexo shows (CONTRACT 3.4).
@@ -44,16 +48,28 @@ export function shouldWriteEco(reason: EcoWriteReason, memo: Memo | null, next: 
 }
 
 /** The schedule as plain numbers, from review bucket documents. */
-export function ecoItemsFromBuckets(docs: { data: () => DocumentData | undefined }[]): EcoItem[] {
+export function ecoItemsFromBuckets(docs: { id?: string; data: () => DocumentData | undefined }[]): EcoItem[] {
   const out: EcoItem[] = [];
   for (const bucket of docs) {
     const items = bucket.data()?.['items'];
     if (typeof items !== 'object' || items === null) continue;
-    for (const stored of Object.values(items as Record<string, unknown>)) {
+    const parsed = bucket.id ? parseBucketId(bucket.id) : null;
+    const level = parsed && isLevel(parsed.level) ? parsed.level : null;
+    for (const [itemId, stored] of Object.entries(items as Record<string, unknown>)) {
       if (typeof stored !== 'object' || stored === null) continue;
       const v = stored as Record<string, unknown>;
-      if (typeof v['due'] !== 'number' || typeof v['last'] !== 'number') continue;
-      out.push({ due: v['due'], last: v['last'], reps: typeof v['r'] === 'number' ? v['r'] : 1 });
+      const due = v['due'];
+      const last = v['last'];
+      if (typeof due !== 'number' || typeof last !== 'number') continue;
+      const item: EcoItem = { due, last, reps: typeof v['r'] === 'number' ? v['r'] : 1 };
+      if (parsed && level && typeof v['s'] === 'number') {
+        const entry: BacklogEntry = { mode: parsed.mode, itemId, level, s: v['s'], due, last };
+        if (typeof v['i'] === 'number') entry.i = v['i'];
+        if (v['parked'] === true) entry.parked = true;
+        if (typeof v['od'] === 'number') entry.od = v['od'];
+        item.entry = entry;
+      }
+      out.push(item);
     }
   }
   return out;
@@ -83,6 +99,8 @@ export interface EcoWriterDeps {
   readItems: (uid: string) => Promise<EcoItem[] | null>;
   write: (uid: string, summary: EcoSummary) => Promise<void>;
   now: () => number;
+  /** The buffer setting and Nexo's plan, from the local cache. Absent means neither. */
+  readBuffer?: (uid: string) => Promise<{ setting: BufferSetting; plan: EcoStudyPlan | null }>;
 }
 
 const firestoreDeps: EcoWriterDeps = {
@@ -96,6 +114,10 @@ const firestoreDeps: EcoWriterDeps = {
     await setDoc(doc(db, 'users', uid, 'eco', 'kanjiba'), summary);
   },
   now: () => Date.now(),
+  async readBuffer(uid) {
+    const [setting, plan] = await Promise.all([readBufferSettingFromCache(uid), readPlanFromCache(uid)]);
+    return { setting, plan };
+  },
 };
 
 /**
@@ -113,12 +135,41 @@ export async function maybeWriteEcoSummary(
     const items = await deps.readItems(uid);
     if (!items) return null;
     const now = deps.now();
+
+    // The buffered day (CONTRACT 10.4): held memories carry their release
+    // date, so `dueNow` and the hourly schedule are what Kanjiba itself shows.
+    const entries = items.flatMap((i) => (i.entry ? [i.entry] : []));
+    const { setting, plan } = deps.readBuffer ? await deps.readBuffer(uid) : { setting: null, plan: null };
+    const appPlan = planFor(plan, 'kanjiba', now);
+    let shown = items;
+    let backlog: Parameters<typeof buildEcoSummary>[0]['backlog'];
+    if (entries.length > 0) {
+      const view = computeBacklog(
+        entries,
+        setting,
+        { plan: appPlan?.maxItems ?? null, fallback: fallbackCapacity(entries) },
+        new Date(now),
+      );
+      shown = items.map((item) => {
+        const held = item.entry ? view.hidden.get(memoryKey(item.entry.mode, item.entry.itemId)) : undefined;
+        return held === undefined ? item : { ...item, due: held };
+      });
+      backlog = {
+        buffered: view.buffered,
+        clearBy: view.clearBy,
+        planTarget: appPlan ? appPlan.maxItems : null,
+        planDay: appPlan && plan ? plan.day : null,
+        noNew: appPlan?.maxNew === 0 || (view.newFrom === 'parked' && view.parked === 0),
+      };
+    }
+
     const summary = buildEcoSummary(
       {
-        items,
+        items: shown,
         log: items.map((i) => i.last),
         appVersion: options.appVersion,
         ...(options.newPerDay !== undefined ? { newPerDay: options.newPerDay } : {}),
+        ...(backlog ? { backlog } : {}),
       },
       new Date(now),
     );

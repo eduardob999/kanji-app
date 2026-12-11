@@ -15,7 +15,8 @@ import { db } from '../firebase';
 import { scheduleNext } from '../domain/scheduler';
 import type { FsrsWeights } from '../domain/fsrs';
 import { bucketId, parseBucketId, type ReviewMode } from '../domain/modes';
-import type { Level } from '../domain/items';
+import { isLevel, type Level } from '../domain/items';
+import type { BacklogEntry } from '../domain/backlog';
 import type { ItemReviewState, PracticeResult } from '../domain/review';
 
 /**
@@ -73,6 +74,10 @@ interface CompactReview {
   p: number;
   /** The grade given. */
   g: PracticeResult;
+  /** Parked by the backlog buffer. See `domain/backlog.ts`. */
+  parked?: boolean;
+  /** A parked item's original due, epoch ms. */
+  od?: number;
 }
 
 const GRADES: readonly PracticeResult[] = ['easy', 'good', 'hard', 'fail'];
@@ -88,7 +93,7 @@ function isCompactReview(value: unknown): value is CompactReview {
   );
 }
 
-function toItemReviewState(itemId: string, stored: CompactReview): ItemReviewState {
+function toItemReviewState(itemId: string, stored: CompactReview, level?: string): ItemReviewState {
   const state: ItemReviewState = {
     itemId,
     stability: stored.s,
@@ -102,6 +107,11 @@ function toItemReviewState(itemId: string, stored: CompactReview): ItemReviewSta
   if (typeof stored.i === 'number') state.intervalDays = stored.i;
   if (typeof stored.p === 'number') state.predictedRecall = stored.p;
   if (GRADES.includes(stored.g)) state.lastResult = stored.g;
+  if (level !== undefined) state.level = level;
+  if (stored.parked === true) {
+    state.parked = true;
+    if (typeof stored.od === 'number') state.originalDueAt = Timestamp.fromMillis(stored.od);
+  }
 
   return state;
 }
@@ -180,7 +190,7 @@ function readBuckets(docs: { id: string; data: () => DocumentData | undefined }[
 
     for (const [itemId, stored] of Object.entries(items as Record<string, unknown>)) {
       if (!isCompactReview(stored)) continue;
-      forMode.set(itemId, toItemReviewState(itemId, stored));
+      forMode.set(itemId, toItemReviewState(itemId, stored, parsed.level));
     }
   }
 
@@ -239,6 +249,33 @@ export function subscribeReviewStates(
       onError?.(error);
     },
   );
+}
+
+/**
+ * Every stored memory as plain numbers, for `domain/backlog.ts`.
+ *
+ * Read from the snapshot as stored, never through the buffered lookup, which
+ * is the view built from these.
+ */
+export function backlogEntries(snapshot: ReviewSnapshot): BacklogEntry[] {
+  const out: BacklogEntry[] = [];
+  snapshot.byMode.forEach((states, mode) => {
+    states.forEach((state, itemId) => {
+      if (!isLevel(state.level) || !state.dueAt || !state.lastReviewedAt) return;
+      out.push({
+        mode,
+        itemId,
+        level: state.level,
+        s: state.stability ?? 0,
+        ...(state.intervalDays !== undefined ? { i: state.intervalDays } : {}),
+        due: state.dueAt.toMillis(),
+        last: state.lastReviewedAt.toMillis(),
+        ...(state.parked ? { parked: true } : {}),
+        ...(state.originalDueAt ? { od: state.originalDueAt.toMillis() } : {}),
+      });
+    });
+  });
+  return out;
 }
 
 /* --- Writing -------------------------------------------------------------- */
@@ -311,7 +348,15 @@ export async function recordReview(
     g: input.result,
   };
 
-  await writeBucketEntry(uid, input.mode, input.level, input.itemId, compact);
+  // A parked item answered is no longer parked. Set-with-merge keeps fields
+  // it is not given, so the flag has to be removed by name.
+  await writeBucketEntry(
+    uid,
+    input.mode,
+    input.level,
+    input.itemId,
+    current?.parked ? { ...compact, parked: deleteField(), od: deleteField() } : compact,
+  );
 
   return toItemReviewState(input.itemId, compact);
 }
@@ -321,7 +366,7 @@ function writeBucketEntry(
   mode: ReviewMode,
   level: Level,
   itemId: string,
-  value: CompactReview | ReturnType<typeof deleteField>,
+  value: CompactReview | Record<string, unknown> | ReturnType<typeof deleteField>,
 ): Promise<void> {
   return setDoc(
     bucketDoc(uid, mode, level),
@@ -363,12 +408,19 @@ export async function undoReview(uid: string, input: UndoReviewInput): Promise<v
     return;
   }
 
+  // The stored due, not the buffered view's: the view may have shown a held
+  // item with a later date, and that date was never written.
+  const due = (previous.realDueAt ?? previous.dueAt)?.toMillis() ?? Date.now();
+
   await writeBucketEntry(uid, input.mode, input.level, input.itemId, {
+    ...(previous.parked
+      ? { parked: true, ...(previous.originalDueAt ? { od: previous.originalDueAt.toMillis() } : {}) }
+      : {}),
     s: previous.stability ?? 0,
     d: previous.difficulty ?? 5,
     r: previous.totalReps ?? 1,
     l: previous.lapses ?? 0,
-    due: previous.dueAt?.toMillis() ?? Date.now(),
+    due,
     last: previous.lastReviewedAt?.toMillis() ?? Date.now(),
     i: previous.intervalDays ?? 1,
     p: previous.predictedRecall ?? 1,

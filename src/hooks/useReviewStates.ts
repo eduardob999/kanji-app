@@ -1,14 +1,46 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { EMPTY_SNAPSHOT, lookupReview, subscribeReviewStates, type ReviewSnapshot } from '../storage/reviewState';
+import { Timestamp } from 'firebase/firestore';
+import {
+  EMPTY_SNAPSHOT,
+  backlogEntries,
+  lookupReview,
+  subscribeReviewStates,
+  type ReviewSnapshot,
+} from '../storage/reviewState';
+import { subscribeBufferSetting, subscribePlan } from '../storage/backlog';
 import type { ReviewLookup } from '../domain/sessionPlanner';
-import { isPreview, previewLookup } from '../preview/fixtures';
+import {
+  computeBacklog,
+  fallbackCapacity,
+  memoryKey,
+  type BacklogEntry,
+  type BacklogView,
+  type BufferSetting,
+} from '../domain/backlog';
+import { planFor, type EcoAppPlan, type EcoStudyPlan } from '../eco/contract';
+import { isPreview, previewBacklog, previewLookup, previewPlan } from '../preview/fixtures';
 import { describeFailure } from '../domain/failure';
 
 export interface ReviewStates {
   snapshot: ReviewSnapshot;
-  /** The planner's view of the same data. */
+  /**
+   * The planner's view of the same data, **after the backlog buffer**: a held
+   * memory answers with the day it will be released rather than its stored
+   * due date, so every count, the practice queue and pacing see the same
+   * buffered day. See `domain/backlog.ts`.
+   */
   lookup: ReviewLookup;
+  /** The stored states, unbuffered. */
+  rawLookup: ReviewLookup;
+  /** The buffer's numbers, or null until its setting has been read. */
+  backlog: BacklogView | null;
+  /** Every stored memory as plain numbers (what `backlog` was built from). */
+  entries: readonly BacklogEntry[];
+  /** The buffer setting as stored; undefined until read. */
+  bufferSetting: BufferSetting | undefined;
+  /** Nexo's plan for Kanjiba today, or null (own pacing). */
+  plan: EcoAppPlan | null;
   /** No snapshot has arrived yet. What a spinner should watch. */
   loading: boolean;
   /**
@@ -55,6 +87,8 @@ export function useReviewStates(user: User): ReviewStates {
   const [loading, setLoading] = useState(true);
   const [settled, setSettled] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bufferSetting, setBufferSetting] = useState<BufferSetting | undefined>(undefined);
+  const [studyPlan, setStudyPlan] = useState<EcoStudyPlan | null>(null);
 
   /*
    * The preview harness has no Firestore, so every screen that reads review
@@ -104,17 +138,81 @@ export function useReviewStates(user: User): ReviewStates {
     };
   }, [previewing, user.uid]);
 
-  const lookup = useCallback<ReviewLookup>(
+  /*
+   * The buffer setting and Nexo's plan: one small document each. Firestore
+   * shares a listener between identical queries, so every screen that calls
+   * this hook costs the same two reads.
+   */
+  useEffect(() => {
+    if (previewing) return;
+    setBufferSetting(undefined);
+    const stopBuffer = subscribeBufferSetting(user.uid, setBufferSetting);
+    const stopPlan = subscribePlan(user.uid, setStudyPlan);
+    return () => {
+      stopBuffer();
+      stopPlan();
+    };
+  }, [previewing, user.uid]);
+
+  const rawLookup = useCallback<ReviewLookup>(
     (mode, itemId) =>
       previewing ? previewLookup(mode, itemId) : lookupReview(snapshot, mode, itemId),
     [previewing, snapshot],
   );
 
+  const entries = useMemo(() => (previewing ? [] : backlogEntries(snapshot)), [previewing, snapshot]);
+
+  const plan = useMemo(
+    () => (previewing ? previewPlan() : planFor(studyPlan, 'kanjiba', Date.now())),
+    [previewing, studyPlan],
+  );
+
+  const backlog = useMemo<BacklogView | null>(() => {
+    if (previewing) return previewBacklog();
+    if (bufferSetting === undefined) return null;
+    return computeBacklog(
+      entries,
+      bufferSetting,
+      { plan: plan?.maxItems ?? null, fallback: fallbackCapacity(entries) },
+      new Date(),
+    );
+  }, [bufferSetting, entries, plan, previewing]);
+
+  const lookup = useCallback<ReviewLookup>(
+    (mode, itemId) => {
+      const state = rawLookup(mode, itemId);
+      const shown = state && backlog?.hidden.get(memoryKey(mode, itemId));
+      if (!state || shown === undefined || shown === null) return state;
+      return {
+        ...state,
+        dueAt: Timestamp.fromMillis(shown),
+        ...(state.dueAt ? { realDueAt: state.dueAt } : {}),
+      };
+    },
+    [backlog, rawLookup],
+  );
+
+  // The buffer setting has to be in too, or a count taken now would be the
+  // unbuffered pile. `settled` is the same offline escape hatch as above.
   const ready =
-    previewing || (!loading && (snapshot.live || snapshot.byMode.size > 0 || settled));
+    previewing ||
+    (!loading &&
+      (snapshot.live || snapshot.byMode.size > 0 || settled) &&
+      (bufferSetting !== undefined || settled));
 
   return useMemo(
-    () => ({ snapshot, lookup, loading, ready, error }),
-    [snapshot, lookup, loading, ready, error],
+    () => ({
+      snapshot,
+      lookup,
+      rawLookup,
+      backlog,
+      entries,
+      bufferSetting: previewing ? null : bufferSetting,
+      plan,
+      loading,
+      ready,
+      error,
+    }),
+    [snapshot, lookup, rawLookup, backlog, entries, bufferSetting, plan, loading, ready, error, previewing],
   );
 }

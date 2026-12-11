@@ -3,6 +3,8 @@ import type { User } from 'firebase/auth';
 import type { ReviewRecord } from '../domain/optimiser';
 import type { ItemReviewState } from '../domain/review';
 import type { UserProfile } from '../types';
+import type { BacklogView } from '../domain/backlog';
+import type { EcoAppPlan } from '../eco/contract';
 
 /**
  * Stand-in data for the preview harness.
@@ -64,6 +66,53 @@ export function isPreviewAhead(): boolean {
 
 export const EMPTY_SUFFIX = '-empty';
 export const AHEAD_SUFFIX = '-ahead';
+/** The owner's December state: a long break, a buffer in force, a plan from Nexo. */
+export const BACKLOG_SUFFIX = '-backlog';
+/** The same, with today's plan already met. */
+export const PLANDONE_SUFFIX = '-plandone';
+
+function isPreviewBacklog(): boolean {
+  return isPreview() && (window.location.hash.endsWith(BACKLOG_SUFFIX) || window.location.hash.endsWith(PLANDONE_SUFFIX));
+}
+
+/**
+ * The buffer as the owner's numbers put it on 2026-12-11: 5,628 due after a
+ * three-month break, of which about 1,500 are vocabulary twins and several
+ * hundred are long forgotten. Fixed numbers rather than a computation, because
+ * the harness has no review snapshot to compute from.
+ */
+export function previewBacklog(): BacklogView | null {
+  if (!isPreviewBacklog()) return null;
+  const clear = new Date(now + 71 * DAY);
+  const pad = (n: number) => `${n}`.padStart(2, '0');
+  return {
+    dueToday: 60,
+    buffered: 4212,
+    twinsHeld: 1497,
+    parked: 731,
+    perDay: 60,
+    clearBy: `${clear.getFullYear()}-${pad(clear.getMonth() + 1)}-${pad(clear.getDate())}`,
+    active: true,
+    off: false,
+    newFrom: 'parked',
+    hidden: new Map(),
+    write: null,
+  };
+}
+
+export function previewPlan(): EcoAppPlan | null {
+  if (!isPreviewBacklog()) return null;
+  const done = window.location.hash.endsWith(PLANDONE_SUFFIX);
+  return {
+    minutes: done ? 1 : 10,
+    // The history fixture has five answers today, so a target of five is met.
+    maxItems: done ? 5 : 60,
+    maxNew: 0,
+    slot: null,
+    focus: null,
+    note: done ? 'Short day: five questions.' : 'Backlog first: 60 questions, about 10 minutes.',
+  };
+}
 
 export const previewUser = {
   uid: 'preview',
@@ -143,7 +192,10 @@ export function previewLookup(mode: string, itemId: string): ItemReviewState | n
   // like and what makes the due counts on other screens non-zero. Cleared, it
   // is all scheduled for later, which is what makes the practice screen fall
   // through.
-  const overdueDays = ahead ? -(5 + ((h >>> 23) % 35)) : ((h >>> 23) % 40) - 20;
+  let overdueDays = ahead ? -(5 + ((h >>> 23) % 35)) : ((h >>> 23) % 40) - 20;
+  // With a buffer in force, most of what is due is held until a later day, so
+  // the counts on screen agree with `previewBacklog`.
+  if (isPreviewBacklog() && overdueDays > 0 && (h >>> 5) % 400 !== 0) overdueDays = -1 - ((h >>> 5) % 60);
 
   return {
     itemId,

@@ -4,13 +4,16 @@ export const ECO_CONTRACT_VERSION = 1 as const;
 export const ECO_FIREBASE_VERSION = '12.19.0';
 export const ECO_ORIGIN = 'https://eduardob999.github.io';
 
-export type EcoAppId = 'nexo' | 'kanjiba' | 'gre' | 'portfolio';
+export type EcoAppId = 'nexo' | 'kanjiba' | 'gre' | 'portfolio' | 'jlpt';
 
 export const ECO_APPS: Record<EcoAppId, { name: string; base: string; public: boolean }> = {
   nexo: { name: 'Nexo', base: `${ECO_ORIGIN}/nexo-app/`, public: true },
   kanjiba: { name: 'Kanjiba', base: `${ECO_ORIGIN}/kanji-app/`, public: true },
   gre: { name: 'GRE Quant', base: '', public: false }, // not hosted; see section 7
   portfolio: { name: 'Portfolio', base: `${ECO_ORIGIN}/portfolio-website/`, public: true },
+  // Same value as ECO_JLPT (v1.1 block below). Written out because a const used
+  // here before its declaration throws at module load (temporal dead zone).
+  jlpt: { name: 'JLPT', base: `${ECO_ORIGIN}/jlpt-app/`, public: true },
 };
 
 /** Path of a summary doc. Firestore segments: users/{uid}/eco/{app}. */
@@ -22,7 +25,7 @@ export const ecoPath = (uid: string, app: Exclude<EcoAppId, 'portfolio'>) => ['u
  */
 export interface EcoSummary {
   v: 1;
-  app: 'kanjiba' | 'gre' | 'nexo';
+  app: 'kanjiba' | 'gre' | 'nexo' | 'jlpt';
   /** Epoch ms of this write. */
   updatedAt: number;
   /** App build version (package.json version + short hash if available). */
@@ -73,6 +76,71 @@ export function dueAt(s: EcoSummary, now: number): number {
 
 /** A summary older than this is shown greyed with "as of <time>". */
 export const ECO_STALE_MS = 48 * 3600_000;
+
+// eco-contract v1.1 (additive, 2026-12-11)
+export const ECO_STUDY_APPS = ['kanjiba', 'jlpt'] as const;
+export type EcoStudyApp = (typeof ECO_STUDY_APPS)[number];
+export const ECO_JLPT = { name: 'JLPT', base: `${ECO_ORIGIN}/jlpt-app/`, public: true } as const;
+
+/** Optional fields a study app may add to its EcoSummary. Old readers ignore them. */
+export interface EcoSummaryExtras {
+  /** Items held back by the backlog buffer, not counted in dueNow. */
+  buffered?: number;
+  /** YYYY-MM-DD the buffer is projected to be empty at the current release rate. */
+  bufferClearBy?: string | null;
+  /** What the app will ask today under the plan (or its own pacing), and how much of it is done. */
+  todayTarget?: number;
+  todayDone?: number;
+  /** The Asia/Tokyo day of plan.day the app obeyed, or null if it used its own pacing. */
+  planDay?: string | null;
+}
+
+/** Path of the plan doc. Written by Nexo only. */
+export const ecoPlanPath = (uid: string) => ['users', uid, 'eco', 'plan'] as const;
+
+export interface EcoAppPlan {
+  /** Minutes budgeted today. 0 = rest day for this app. */
+  minutes: number;
+  /** Cap on questions today (reviews + new). Kanjiba obeys it; JLPT reads it as sections when unit = 'section'. */
+  maxItems: number;
+  /** Cap on new material today. 0 while a backlog buffer is draining. */
+  maxNew: number;
+  /** Suggested slot, epoch ms, or null if Nexo found none. Informational. */
+  slot: { start: number; end: number } | null;
+  /** App-specific steer. kanjiba: a level like 'N3' or null; jlpt: a modality like 'Dokkai' or null. */
+  focus: string | null;
+  /** One line shown in the app, plain text, at most 80 chars, no line of thought. */
+  note: string;
+}
+
+export interface EcoStudyPlan {
+  v: 1;
+  kind: 'plan';
+  /** Asia/Tokyo day this plan is for, YYYY-MM-DD. An app ignores a plan whose day is not today. */
+  day: string;
+  updatedAt: number;
+  /** Total minutes he chose for the day (Nexo setting, default 30). */
+  minutes: number;
+  apps: Partial<Record<EcoStudyApp, EcoAppPlan>>;
+}
+
+export function isEcoStudyPlan(x: unknown): x is EcoStudyPlan {
+  if (!x || typeof x !== 'object') return false;
+  const o = x as Record<string, unknown>;
+  return o.v === 1 && o.kind === 'plan' && typeof o.day === 'string' && typeof o.minutes === 'number'
+    && !!o.apps && typeof o.apps === 'object';
+}
+
+/** Asia/Tokyo calendar day of an instant, YYYY-MM-DD. Pure. */
+export function tokyoDay(ms: number): string {
+  return new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+}
+
+/** The plan for one app if it is for today, else null (the app then uses its own pacing). */
+export function planFor(plan: EcoStudyPlan | null, app: EcoStudyApp, now: number): EcoAppPlan | null {
+  if (!plan || plan.day !== tokyoDay(now)) return null;
+  return plan.apps[app] ?? null;
+}
 
 // eco-contract v1, guest actions
 export type GuestActionType =

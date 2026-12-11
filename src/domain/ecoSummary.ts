@@ -1,4 +1,5 @@
-import { ECO_APPS, type EcoLink, type EcoSummary } from '../eco/contract';
+import { ECO_APPS, type EcoLink, type EcoSummary, type EcoSummaryExtras } from '../eco/contract';
+import { shortDate, type BacklogEntry } from './backlog';
 import { BASE_NEW } from './pacing';
 import { streaksFrom } from './progress';
 import { dayKey } from './days';
@@ -20,6 +21,8 @@ export interface EcoItem {
   last: number;
   /** Reps so far; 1 means it was met for the first time on `last`. */
   reps: number;
+  /** The full record, when the storage layer knew its document; feeds the buffer. */
+  entry?: BacklogEntry;
 }
 
 export interface EcoSummaryInput {
@@ -34,6 +37,21 @@ export interface EcoSummaryInput {
   /** New memories a round may introduce (the learner's appetite). */
   newPerDay?: number;
   appVersion: string;
+  /**
+   * The backlog buffer and Nexo's plan (CONTRACT 10.3, 10.4). When present,
+   * `items` already carry the buffered due dates, so `dueNow` is what is due
+   * today after buffering.
+   */
+  backlog?: {
+    buffered: number;
+    clearBy: string | null;
+    /** Nexo's plan target for today, or null when pacing alone decides. */
+    planTarget: number | null;
+    /** The plan's day, or null. */
+    planDay: string | null;
+    /** Rule 4: no new material today. */
+    noNew?: boolean;
+  };
 }
 
 const HOUR = 3_600_000;
@@ -44,7 +62,7 @@ const link = (label: string, hash: string): EcoLink => ({
   href: `${ECO_APPS.kanjiba.base}?from=nexo#/${hash}`,
 });
 
-export function buildEcoSummary(input: EcoSummaryInput, now: Date): EcoSummary {
+export function buildEcoSummary(input: EcoSummaryInput, now: Date): EcoSummary & EcoSummaryExtras {
   const t = now.getTime();
   const today = dayKey(now);
 
@@ -72,14 +90,29 @@ export function buildEcoSummary(input: EcoSummaryInput, now: Date): EcoSummary {
 
   const streaks = streaksFrom(input.log, now);
   const lastAnswerAt = input.log.length > 0 ? Math.max(...input.log) : null;
-  const newToday = Math.max(0, (input.newPerDay ?? BASE_NEW) - metToday);
+  const backlog = input.backlog;
+  const newToday = backlog?.noNew ? 0 : Math.max(0, (input.newPerDay ?? BASE_NEW) - metToday);
+  const fmt = (n: number) => n.toLocaleString('en-US');
 
   const headline =
     input.items.length === 0
       ? 'Nothing studied yet'
-      : dueNow === 0
-        ? `All caught up, ${newToday} new`
-        : `${dueNow} due, ${newToday} new`;
+      : backlog && backlog.buffered > 0
+        ? `${fmt(dueNow)} today · ${fmt(backlog.buffered)} in buffer` +
+          (backlog.clearBy ? `, clear by ${shortDate(backlog.clearBy)}` : '')
+        : dueNow === 0
+          ? `All caught up, ${newToday} new`
+          : `${dueNow} due, ${newToday} new`;
+
+  const extras: EcoSummaryExtras = backlog
+    ? {
+        buffered: backlog.buffered,
+        bufferClearBy: backlog.clearBy,
+        todayTarget: backlog.planTarget ?? dueNow + newToday,
+        todayDone: streaks.today,
+        planDay: backlog.planDay,
+      }
+    : {};
 
   return {
     v: 1,
@@ -99,6 +132,7 @@ export function buildEcoSummary(input: EcoSummaryInput, now: Date): EcoSummary {
       link('Progress', 'progress'),
       link('Browse', 'browse'),
     ],
+    ...extras,
   };
 }
 

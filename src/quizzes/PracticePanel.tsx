@@ -13,6 +13,8 @@ import {
   throughputFrom,
   type Pacing,
 } from '../domain/pacing';
+import { sessionCaps, shortDate, type Caps } from '../domain/backlog';
+import { dayKey } from '../domain/days';
 import { loadReviewHistory } from '../storage/reviewLog';
 import { finishSession, settleAbandonedSession, startSession } from '../storage/userState';
 import { useJapaneseVoice } from '../hooks/useJapaneseVoice';
@@ -54,7 +56,7 @@ const WITHOUT_VOICE: readonly QuizMode[] = ['vocab-reading', 'kanji-writing', 'f
 
 export function PracticePanel({ user, silent = false }: { user: User; silent?: boolean }) {
   const { voice, checking } = useJapaneseVoice();
-  const { lookup, ready: statesReady } = useReviewStates(user);
+  const { lookup, ready: statesReady, backlog, plan } = useReviewStates(user);
   const { profile } = useUserProfile(user);
 
   // Silence is a choice about the room, no voice is a fact about the device,
@@ -64,8 +66,10 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
   const [started, setStarted] = useState(false);
   const [counts, setCounts] = useState<ReturnType<typeof countDue> | null>(null);
   const [historyStats, setHistoryStats] = useState<
-    { throughput: number; measured: boolean; accuracy: number } | null
+    { throughput: number; measured: boolean; accuracy: number; doneToday: number } | null
   >(null);
+  /** Past today's plan from Nexo, by choice: pacing alone from here. */
+  const [keepGoing, setKeepGoing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Bumped by "Try again", which is the only thing that re-runs the load. */
   const [attempt, setAttempt] = useState(0);
@@ -114,7 +118,9 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
       counts
         ? pace({
             due: counts.due,
-            unseen: counts.unseen,
+            // Rule 4 of the buffer: while it is large, parked items are the
+            // only new material, so they are the pool pacing rations.
+            unseen: backlog?.newFrom === 'parked' ? counts.parked : counts.unseen + counts.parked,
             arrivals: counts.arrivals,
             throughput: historyStats?.throughput ?? 0,
             accuracy: historyStats?.accuracy ?? 1,
@@ -122,11 +128,33 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
             ...(appetite === undefined ? {} : { appetite }),
           })
         : null,
-    [appetite, counts, historyStats],
+    [appetite, backlog?.newFrom, counts, historyStats],
+  );
+
+  /*
+   * Pacing, narrowed by Nexo's plan for today when there is one
+   * (`domain/backlog.ts`, `sessionCaps`). With no plan, or a plan for another
+   * day, this is pacing unchanged.
+   */
+  const activePlan = keepGoing ? null : plan;
+  const caps = useMemo<Caps | null>(
+    () =>
+      pacing
+        ? sessionCaps({
+            pacing,
+            view: backlog,
+            appetite: appetite ?? BASE_NEW,
+            plan: activePlan,
+            doneToday: historyStats?.doneToday ?? 0,
+          })
+        : null,
+    [activePlan, appetite, backlog, historyStats?.doneToday, pacing],
   );
 
   /** What the schedule itself will hold, as opposed to what it may. */
-  const scheduled = counts && pacing ? Math.min(pacing.maxItems, counts.due + pacing.maxNew) : 0;
+  const scheduled = counts && caps ? Math.min(caps.maxItems, counts.due + caps.maxNew) : 0;
+  /** With a plan, the round stops at what is left of its target. */
+  const roundSize = activePlan && caps ? Math.min(ROUND_SIZE, caps.maxItems) : ROUND_SIZE;
   /*
    * And what fills the rest of the round.
    *
@@ -135,7 +163,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
    * screen has to say so rather than promise fifteen questions it cannot ask.
    */
   const practice = counts
-    ? Math.max(0, Math.min(ROUND_SIZE - scheduled, counts.seen - scheduled))
+    ? Math.max(0, Math.min(roundSize - scheduled, counts.seen - scheduled))
     : 0;
   const round = scheduled + practice;
 
@@ -182,14 +210,17 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
    * still gives the next round the newest ration, which is the same reason the
    * frame holds its review lookup in one.
    */
-  const pacingRef = useRef(pacing);
-  pacingRef.current = pacing;
+  const capsRef = useRef({ caps, roundSize });
+  capsRef.current = { caps, roundSize };
 
   const buildQueue = useCallback(
     (candidates: readonly Candidate[], states: ReviewLookup, now: Date) => {
-      const current = pacingRef.current;
+      const { caps: current, roundSize: size } = capsRef.current;
       const queue = buildPracticeQueue(candidates, states, now, {
-        ...(current ? { maxItems: current.maxItems, maxNew: current.maxNew } : {}),
+        roundSize: size,
+        ...(current
+          ? { maxItems: current.maxItems, maxNew: current.maxNew, newFrom: current.newFrom }
+          : {}),
       });
       askedFor.current = queue.filter((question) => !question.unscheduled).length;
       return queue;
@@ -237,11 +268,13 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
         if (!live) return;
         const now = new Date();
         const { throughput, measured } = throughputFrom(history.map((r) => r.at), now);
-        setHistoryStats({ throughput, measured, accuracy: accuracyFrom(history, now) });
+        const today = dayKey(now);
+        const doneToday = history.filter((r) => dayKey(new Date(r.at)) === today).length;
+        setHistoryStats({ throughput, measured, accuracy: accuracyFrom(history, now), doneToday });
       },
       (caught: unknown) => {
         console.warn('[pacing] Could not read the review log; using default pacing.', caught);
-        if (live) setHistoryStats({ throughput: 0, measured: false, accuracy: 1 });
+        if (live) setHistoryStats({ throughput: 0, measured: false, accuracy: 1, doneToday: 0 });
       },
     );
 
@@ -319,8 +352,33 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
         </>
       ) : counts === null ? (
         <p className="card__body">Working out what is due…</p>
+      ) : caps?.planMet && activePlan ? (
+        <>
+          {/*
+            Nexo's target for today is met. A calm stop, not a wall: the
+            button below drops the plan for the rest of this visit and goes
+            back to pacing alone.
+          */}
+          <h2 className="card__title">Today&rsquo;s plan done</h2>
+          <p className="card__body">
+            {activePlan.maxItems > 0
+              ? `${(historyStats?.doneToday ?? 0).toLocaleString()} answered today, against a plan of ${activePlan.maxItems.toLocaleString()}.`
+              : 'Today is a rest day in the plan.'}
+            {backlog && backlog.buffered > 0
+              ? ` ${backlog.buffered.toLocaleString()} wait in the buffer${backlog.clearBy ? `, clear by ${shortDate(backlog.clearBy)}` : ''}.`
+              : ''}
+          </p>
+          <button
+            type="button"
+            className="button button--primary button--block"
+            onClick={() => setKeepGoing(true)}
+          >
+            Keep going
+          </button>
+        </>
       ) : (
         <>
+          {activePlan?.note ? <p className="practice__plan">{activePlan.note}</p> : null}
           <div className="tally">
             <div className="tally__figure">
               <span className="tally__number">{counts.due.toLocaleString()}</span>
@@ -334,9 +392,18 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
 
           {pacing ? (
             <>
-              <p className={`notice notice--${pacing.state === 'behind' || pacing.state === 'struggling' ? 'warn' : 'muted'}`}>
-                {pacing.note}
-              </p>
+              {backlog?.active ? (
+                // The buffer explains the number above better than pacing's
+                // "behind" note does: the pile is held, and this is the day.
+                <p className="notice notice--muted">
+                  {backlog.buffered.toLocaleString()} held in the buffer, {backlog.perDay.toLocaleString()} released a day
+                  {backlog.clearBy ? `, clear by ${shortDate(backlog.clearBy)}` : ''}.
+                </p>
+              ) : (
+                <p className={`notice notice--${pacing.state === 'behind' || pacing.state === 'struggling' ? 'warn' : 'muted'}`}>
+                  {pacing.note}
+                </p>
+              )}
               <p className="card__body">
                 {/*
                   What the round will be, not what it is allowed to be.
@@ -359,7 +426,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
                   : scheduled > 0
                     ? ' Then it keeps going with words you have met.'
                     : ' Nothing is due, so this round is practice.'}
-                {pacing.state === 'behind'
+                {pacing.state === 'behind' && !backlog?.active
                   ? ` About ${pacing.sustainableRate.toLocaleString()} a day keeps pace with what falls due; the backlog on top of that comes down slower.`
                   : ''}
               </p>

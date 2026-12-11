@@ -34,6 +34,7 @@ import { PracticePanel } from '../quizzes/PracticePanel';
 import { VocabReadingPanel } from '../quizzes/VocabReadingPanel';
 import { BackToNexo } from '../eco/BackToNexo';
 import { useEcoSummary } from '../eco/useEcoSummary';
+import { useBacklogMaintenance } from '../hooks/useBacklogMaintenance';
 
 /**
  * The app shell: one screen at a time, and the way between them.
@@ -63,6 +64,7 @@ export function AppShell({ user }: AppShellProps) {
   // The small summary Nexo shows on its Today screen. Writes only, from the
   // local cache; see storage/ecoSummary.ts.
   useEcoSummary(user, profile);
+  useBacklogMaintenance(user);
 
   // Paints the app in the chosen accent, both themes at once. Here rather than
   // on the Appearance screen, so the colour is the app's and not that screen's.

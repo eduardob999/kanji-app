@@ -39,6 +39,8 @@ export function nextDue(itemId: string, type: DeckType, lookup: ReviewLookup): N
     if (!state) continue;
 
     started += 1;
+    // Parked: comes back as new material, so it has no date to report.
+    if (state.parked) continue;
     const due = dueDateOf(state);
     // A reviewed item with no due date should not exist; treat it as waiting
     // rather than as unscheduled, which is what the planner does with it.

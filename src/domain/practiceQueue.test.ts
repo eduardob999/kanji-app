@@ -205,3 +205,17 @@ describe('buildPracticeQueue', () => {
 function idsUpTo(size: number): string[] {
   return Array.from({ length: size }, (_, i) => `w${i}`);
 }
+
+describe('parked memories', () => {
+  it('never fill a round as practice; they wait for the new-item ration', () => {
+    const candidates = pool(40);
+    const lookup = (_mode: ReviewMode, itemId: string) => {
+      const n = Number(itemId.slice(1));
+      if (n < 20) return { ...state(itemId, 90), parked: true, dueAt: Timestamp.fromMillis(Date.UTC(2100, 0, 1)) };
+      return state(itemId, -30);
+    };
+    const queue = buildPracticeQueue(candidates, lookup, NOW, { maxNew: 0 });
+    expect(queue.length).toBeGreaterThan(0);
+    expect(queue.every((q) => Number(q.item.id.slice(1)) >= 20)).toBe(true);
+  });
+});

@@ -68,6 +68,36 @@ describe('eco summary writer', () => {
   });
 });
 
+describe('eco summary writer with the backlog buffer', () => {
+  it('reports the buffered day from cached state alone', async () => {
+    localStorage.clear?.();
+    const DAY = 24 * HOUR;
+    const items: Record<string, unknown> = {};
+    for (let k = 0; k < 400; k += 1) items[`k${k}`] = { s: 5, d: 5, i: 5, due: now - 10 * DAY, last: now - 15 * DAY, r: 3 };
+    const written: unknown[] = [];
+    const summary = await maybeWriteEcoSummary(
+      'u1',
+      'round-end',
+      { appVersion: 'x' },
+      {
+        readItems: async () => ecoItemsFromBuckets([{ id: 'kanji:3', data: () => ({ items }) }]),
+        write: async (_uid, s) => void written.push(s),
+        now: () => now,
+        readBuffer: async () => ({
+          setting: null,
+          plan: {
+            v: 1, kind: 'plan', day: new Date(now + 9 * HOUR).toISOString().slice(0, 10), updatedAt: now, minutes: 10,
+            apps: { kanjiba: { minutes: 10, maxItems: 60, maxNew: 0, slot: null, focus: null, note: '' } },
+          },
+        }),
+      },
+    );
+    expect(summary?.dueNow).toBe(60);
+    expect(summary).toMatchObject({ buffered: 340, todayTarget: 60, newToday: 0 });
+    expect(summary?.headline).toMatch(/^60 today · 340 in buffer, clear by /);
+  });
+});
+
 describe('shouldWriteEco', () => {
   const s = { v: 1, dueNow: 3 } as never;
   const t = s as { dueNow: number };

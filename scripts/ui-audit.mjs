@@ -113,6 +113,12 @@ const SCREENS = [
    * answer to at all.
    */
   'practice-ahead',
+  /*
+   * The backlog buffer and Nexo's plan: the owner's December state (a long
+   * break, a buffer in force, a plan for today), and the same day with the
+   * plan already met.
+   */
+  'practice-backlog', 'progress-backlog', 'practice-plandone',
 ];
 
 /**
@@ -740,6 +746,8 @@ const MUST_FIT = new Set([
   'practice-silent',
   'practice-empty',
   'practice-ahead',
+  'practice-backlog',
+  'practice-plandone',
   'summary',
   'reading',
   'writing',

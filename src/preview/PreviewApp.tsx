@@ -18,7 +18,7 @@ import { KanjiWritingPanel } from '../quizzes/KanjiWritingPanel';
 import { PracticePanel, SessionSummary } from '../quizzes/PracticePanel';
 import { VocabReadingPanel } from '../quizzes/VocabReadingPanel';
 import { AnswerInput } from '../input/AnswerInput';
-import { AHEAD_SUFFIX, EMPTY_SUFFIX, previewUser } from './fixtures';
+import { AHEAD_SUFFIX, BACKLOG_SUFFIX, EMPTY_SUFFIX, PLANDONE_SUFFIX, previewUser } from './fixtures';
 import { EcoPreview } from './EcoPreview';
 import { BackToNexo } from '../eco/BackToNexo';
 import { StrokeOrder } from '../components/StrokeOrder';
@@ -178,7 +178,7 @@ function screenFromHash(): ScreenKey | null {
   // `practice-empty` is `practice` rendered against a brand-new account and
   // `practice-ahead` is the same screen with the queue cleared; the storage
   // layer reads the suffix, so all this has to do is find the screen.
-  const suffix = [EMPTY_SUFFIX, AHEAD_SUFFIX].find((end) => raw.endsWith(end));
+  const suffix = [EMPTY_SUFFIX, AHEAD_SUFFIX, BACKLOG_SUFFIX, PLANDONE_SUFFIX].find((end) => raw.endsWith(end));
   const key = suffix ? raw.slice(0, -suffix.length) : raw;
   return key in SCREENS ? (key as ScreenKey) : null;
 }

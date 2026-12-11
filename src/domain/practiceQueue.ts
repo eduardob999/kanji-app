@@ -89,7 +89,10 @@ export function buildPracticeQueue(
     if (claimed.has(key)) return false;
     // No review state is exactly what "never seen in this mode" means, and it
     // is the same test `planSession` uses to decide something is new material.
-    return lookup(mode, candidate.item.id) !== null;
+    // Parked memories are excluded too: they re-enter through the new-item
+    // ration, never as filler.
+    const state = lookup(mode, candidate.item.id);
+    return state !== null && state.parked !== true;
   });
 
   const filler = buildRandomQueue(met, lookup, now, { size: shortfall }).map((question) => ({

@@ -15,6 +15,7 @@ import {
   type Streaks,
 } from '../domain/progress';
 import { useReviewStates } from '../hooks/useReviewStates';
+import { BacklogSection } from './BacklogSection';
 import { loadReviewHistory } from '../storage/reviewLog';
 import { describeFailure } from '../domain/failure';
 
@@ -38,7 +39,7 @@ const PERCENT = new Intl.NumberFormat(undefined, { style: 'percent', maximumFrac
 const STICKING_SHOWN = 12;
 
 export function ProgressPanel({ user }: { user: User }) {
-  const { lookup, loading: statesLoading } = useReviewStates(user);
+  const { lookup, loading: statesLoading, backlog, entries } = useReviewStates(user);
 
   const [mode, setMode] = useState<ReviewMode>('vocab-reading');
   const [decks, setDecks] = useState<Record<string, Deck<StudyItem>[]>>({});
@@ -204,6 +205,10 @@ export function ProgressPanel({ user }: { user: User }) {
           </p>
         </>
       )}
+
+      {backlog && (backlog.active || backlog.parked > 0 || backlog.off) ? (
+        <BacklogSection user={user} view={backlog} entries={entries} />
+      ) : null}
 
       <h2 className="card__subtitle">How much you hold</h2>
 

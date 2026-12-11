@@ -324,7 +324,7 @@ describe('countDue', () => {
       { quiz: 'audio', item, level: '5' },
     ];
 
-    expect(countDue(candidates, NONE, NOW)).toEqual({ due: 0, unseen: 1, seen: 0, arrivals: 0 });
+    expect(countDue(candidates, NONE, NOW)).toEqual({ due: 0, unseen: 1, seen: 0, arrivals: 0, parked: 0 });
   });
 
   it('separates what is due from what has never been seen', () => {
@@ -435,5 +435,37 @@ describe('what falls due per day', () => {
       a: { itemId: 'a', intervalDays: 0.02, dueAt: Timestamp.fromMillis(NOW.getTime()) },
     });
     expect(countDue([candidate('a', '5')], lookup, NOW).arrivals).toBe(1);
+  });
+});
+
+describe('parked memories (backlog buffer)', () => {
+  const parked = (id: string): ItemReviewState => ({
+    ...state(id, 90),
+    parked: true,
+    dueAt: Timestamp.fromMillis(Date.UTC(2100, 0, 1)),
+  });
+
+  it('come back through the new-item ration, ahead of unseen words, and keep their state', () => {
+    const candidates = [candidate('new1', '5'), candidate('p1', '3'), candidate('due1', '4')];
+    const lookup = lookupFrom({ p1: parked('p1'), due1: state('due1', 2) });
+
+    const plan = planSession(candidates, lookup, NOW, { maxNew: 1, maxPerGroup: 10 });
+    expect(plan.map((q) => q.item.id).sort()).toEqual(['due1', 'p1']);
+    const p1 = plan.find((q) => q.item.id === 'p1')!;
+    expect(p1.state?.stability).toBe(3);
+    expect(p1.overdueDays).toBe(0);
+  });
+
+  it('are the only new material when rule 4 is in force', () => {
+    const candidates = [candidate('new1', '5'), candidate('p1', '3')];
+    const lookup = lookupFrom({ p1: parked('p1') });
+    const plan = planSession(candidates, lookup, NOW, { maxNew: 5, newFrom: 'parked' });
+    expect(plan.map((q) => q.item.id)).toEqual(['p1']);
+  });
+
+  it('are counted apart: not due, not unseen, not practice', () => {
+    const candidates = [candidate('p1', '3'), candidate('d', '3')];
+    const lookup = lookupFrom({ p1: parked('p1'), d: state('d', 1) });
+    expect(countDue(candidates, lookup, NOW)).toMatchObject({ due: 1, unseen: 0, seen: 1, parked: 1 });
   });
 });

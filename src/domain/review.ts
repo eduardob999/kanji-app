@@ -44,4 +44,18 @@ export interface ItemReviewState {
   predictedRecall?: number;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+  /** Stored level of the document this came from. Set by the storage layer. */
+  level?: string;
+  /**
+   * Parked by the backlog buffer (`domain/backlog.ts`): long overdue and
+   * forgotten, so it comes back through the new-item path, not as a review.
+   */
+  parked?: boolean;
+  /** A parked item's due date before it was parked. */
+  originalDueAt?: Timestamp;
+  /**
+   * Set when `dueAt` is the buffered view's date rather than the stored one,
+   * which is what an undo must put back.
+   */
+  realDueAt?: Timestamp;
 }

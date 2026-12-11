@@ -66,6 +66,12 @@ export interface PlanSessionOptions {
   maxPerGroup?: number;
   /** Cap on items you keep failing — see `domain/leech.ts`. */
   maxSlipping?: number;
+  /**
+   * Where new material may come from. `'parked'` while the backlog buffer is
+   * large: only parked items, which are relearning, may be introduced
+   * (`domain/backlog.ts`, rule 4).
+   */
+  newFrom?: 'all' | 'parked';
 }
 
 /** Short enough to finish standing up. */
@@ -164,6 +170,7 @@ export function planSession(
   const maxNew = options.maxNew ?? DEFAULT_MAX_NEW;
   const maxPerGroup = options.maxPerGroup ?? DEFAULT_MAX_PER_GROUP;
   const maxSlipping = options.maxSlipping ?? DEFAULT_MAX_SLIPPING;
+  const parkedOnly = options.newFrom === 'parked';
 
   const due: PlannedQuestion[] = [];
   const fresh: PlannedQuestion[] = [];
@@ -210,7 +217,14 @@ export function planSession(
     const base = { quiz: candidate.quiz, mode, level: candidate.level, item: candidate.item };
 
     if (!state) {
-      fresh.push({ ...base, state: null, overdueDays: 0 });
+      if (!parkedOnly) fresh.push({ ...base, state: null, overdueDays: 0 });
+      return;
+    }
+
+    // Parked: forgotten long ago, so it is relearned through the new-item
+    // ration. The state goes with it, so grading builds on the real history.
+    if (state.parked) {
+      fresh.push({ ...base, state, overdueDays: 0 });
       return;
     }
 
@@ -241,7 +255,15 @@ export function planSession(
   // Within a level, words JMdict lists as common come before any it does not —
   // see `byIntroduction`. Without that the order was Tatoeba count alone, which
   // credits a short word for the longer ones it sits inside.
-  fresh.sort((a, b) => levelRank(a.level) - levelRank(b.level) || byIntroduction(a.item, b.item));
+  //
+  // Parked items go first: relearning what was once known is owed before
+  // anything brand new, and they are also sorted N5 first.
+  fresh.sort(
+    (a, b) =>
+      Number(b.state?.parked === true) - Number(a.state?.parked === true) ||
+      levelRank(a.level) - levelRank(b.level) ||
+      byIntroduction(a.item, b.item),
+  );
 
   const chosen: PlannedQuestion[] = [];
   const perGroup = new Map<string, number>();
@@ -291,10 +313,11 @@ export function countDue(
   candidates: readonly Candidate[],
   lookup: ReviewLookup,
   now: Date,
-): { due: number; unseen: number; seen: number; arrivals: number } {
+): { due: number; unseen: number; seen: number; arrivals: number; parked: number } {
   const counted = new Set<string>();
   let due = 0;
   let unseen = 0;
+  let parked = 0;
   let seen = 0;
   let arrivals = 0;
 
@@ -307,6 +330,13 @@ export function countDue(
     const state = lookup(mode, candidate.item.id);
     if (!state) {
       unseen += 1;
+      continue;
+    }
+
+    // Parked memories are waiting to be relearned, not reviewed: neither due
+    // nor part of the practice pool.
+    if (state.parked) {
+      parked += 1;
       continue;
     }
 
@@ -332,5 +362,5 @@ export function countDue(
     if (dueAt === null || dueAt.getTime() <= now.getTime()) due += 1;
   }
 
-  return { due, unseen, seen, arrivals };
+  return { due, unseen, seen, arrivals, parked };
 }

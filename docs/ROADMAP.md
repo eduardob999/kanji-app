@@ -110,6 +110,20 @@ instead of uniform; 338 everyday words were added (`data/Vocab-extra.csv`) and 2
 poor entries left out. The measurements and reasoning are in
 [WORD-SELECTION.md](WORD-SELECTION.md).
 
+**The backlog buffer and Nexo's plan (2026-12-11).** After a three-month
+break the queue read 5,628 due. `src/domain/backlog.ts` turns that into a day:
+vocabulary twins (reading and writing of one word) are offered one side at a
+time; memories more than 60 days overdue with recall under 0.2 are parked and
+come back through the new-item ration, N5 first; the rest above three days of
+work is held and released at a daily rate (Nexo's `maxItems` when it sets a
+plan, else the falls-due rate clamped to 30 to 120), N5 first, kanji before
+vocabulary, most stable first. No FSRS state is touched, and the release is
+computed from `settings/kanjibaBuffer` rather than written into due dates.
+Every count, the practice queue and pacing read the buffered day. Practice
+obeys `eco/plan` and shows a calm "Today's plan done" with a way to keep going;
+Progress has a Backlog section with Undo. The Nexo summary carries the
+contract's v1.1 fields (CONTRACT section 10).
+
 ## Next
 
 - **Kana-only words.** 1,196 words from the JLPT list the deck came from are
