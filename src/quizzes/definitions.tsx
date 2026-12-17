@@ -6,7 +6,7 @@ import type { QuizMode } from '../domain/modes';
 import { blankOut, chooseSentence, markWord, pickExamples, type Sentence } from '../domain/sentences';
 import type { PlannedQuestion } from '../domain/sessionPlanner';
 import { announcedSequence, speakSequence, stopSpeaking } from '../audio/speech';
-import { StrokeOrder } from '../components/StrokeOrder';
+import { StrokeOrder, preloadStrokeOrder } from '../components/StrokeOrder';
 
 /**
  * What each of the four question types looks like, in one place.
@@ -48,6 +48,12 @@ export interface QuizDefinition {
    * vocab reading have one; the fill-in and listening reveals do not.
    */
   renderExamples?: (item: StudyItem) => ReactNode;
+  /**
+   * Starts fetching whatever the reveal will need that is not loaded yet.
+   * Called while the question is still being answered, so the reveal does not
+   * wait on the network. Kanji writing is the one that has something to fetch.
+   */
+  preload?: (item: StudyItem) => void;
 }
 
 /**
@@ -226,6 +232,7 @@ export function quizDefinitions(context: QuizContext): Record<QuizMode, QuizDefi
       placeholder: 'The character',
       check: (input, item) => isWritingCorrect(input, asKanji(item).kanji),
       answerOf: (item) => asKanji(item).kanji,
+      preload: (item) => preloadStrokeOrder(asKanji(item).kanji),
       renderPrompt: ({ item }) => (
         <>
           <p className="quiz__readings" lang="ja">

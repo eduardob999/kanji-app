@@ -1993,6 +1993,17 @@ code {
   color: var(--text-muted);
 }
 
+/*
+ * The due figure split by what is owed: reading, writing, kanji. Pulled up
+ * under the tally it explains, and as small as the tally's own labels.
+ */
+.tally__split {
+  margin: -10px 0 16px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Handwriting ------------------------------------------------------------- */
 
 .handwriting {
@@ -2832,6 +2843,10 @@ code {
 
   .tally__number {
     font-size: 1.75rem;
+  }
+
+  .tally__split {
+    margin: -6px 0 12px;
   }
 
   /* The drawing pad keeps its shape; what shrinks is the frame around it. */

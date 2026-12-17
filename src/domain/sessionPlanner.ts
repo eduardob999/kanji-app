@@ -313,8 +313,17 @@ export function countDue(
   candidates: readonly Candidate[],
   lookup: ReviewLookup,
   now: Date,
-): { due: number; unseen: number; seen: number; arrivals: number; parked: number } {
+): {
+  due: number;
+  /** `due` split by the memory it is owed on: reading, writing, kanji. */
+  dueBy: Record<ReviewMode, number>;
+  unseen: number;
+  seen: number;
+  arrivals: number;
+  parked: number;
+} {
   const counted = new Set<string>();
+  const dueBy: Record<ReviewMode, number> = { 'vocab-reading': 0, 'vocab-writing': 0, kanji: 0 };
   let due = 0;
   let unseen = 0;
   let parked = 0;
@@ -359,8 +368,11 @@ export function countDue(
     arrivals += 1 / interval;
 
     const dueAt = dueDateOf(state);
-    if (dueAt === null || dueAt.getTime() <= now.getTime()) due += 1;
+    if (dueAt === null || dueAt.getTime() <= now.getTime()) {
+      due += 1;
+      dueBy[mode] += 1;
+    }
   }
 
-  return { due, unseen, seen, arrivals, parked };
+  return { due, dueBy, unseen, seen, arrivals, parked };
 }

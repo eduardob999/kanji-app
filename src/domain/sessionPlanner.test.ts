@@ -324,7 +324,14 @@ describe('countDue', () => {
       { quiz: 'audio', item, level: '5' },
     ];
 
-    expect(countDue(candidates, NONE, NOW)).toEqual({ due: 0, unseen: 1, seen: 0, arrivals: 0, parked: 0 });
+    expect(countDue(candidates, NONE, NOW)).toEqual({
+      due: 0,
+      dueBy: { 'vocab-reading': 0, 'vocab-writing': 0, kanji: 0 },
+      unseen: 1,
+      seen: 0,
+      arrivals: 0,
+      parked: 0,
+    });
   });
 
   it('separates what is due from what has never been seen', () => {
@@ -335,6 +342,25 @@ describe('countDue', () => {
     // practice screen falls through to, and being ahead of schedule does not
     // take a word out of it.
     expect(countDue(candidates, lookup, NOW)).toMatchObject({ due: 1, unseen: 1, seen: 2 });
+  });
+
+  it('splits what is due by the memory it is owed on', () => {
+    const word = vocab('word');
+    const other = vocab('other');
+    const candidates: Candidate[] = [
+      { quiz: 'vocab-reading', item: word, level: '5' },
+      { quiz: 'fill-in', item: word, level: '5' },
+      { quiz: 'audio', item: word, level: '5' },
+      { quiz: 'vocab-reading', item: other, level: '5' },
+    ];
+    // Reading and writing are separate memories of one word; fill-in and
+    // listening share the writing one, so the word counts once there.
+    const lookup = (mode: ReviewMode, itemId: string) =>
+      itemId === 'word' ? state(itemId, 1) : mode === 'vocab-reading' ? state(itemId, -2) : null;
+
+    const counted = countDue(candidates, lookup, NOW);
+    expect(counted.dueBy).toEqual({ 'vocab-reading': 1, 'vocab-writing': 1, kanji: 0 });
+    expect(counted.due).toBe(2);
   });
 });
 

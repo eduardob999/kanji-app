@@ -24,18 +24,47 @@ function shardUrl(name: string): string {
   return new URL(`strokes/order/${name}`, new URL(import.meta.env.BASE_URL, window.location.href)).toString();
 }
 
+/** Shards that have arrived, readable without waiting for a promise. */
+const arrived = new Map<string, StrokeShard>();
+
 /** One fetch per shard per page; a failure is forgotten so a retry can work. */
 function loadShard(name: string): Promise<StrokeShard> {
   let pending = shards.get(name);
   if (!pending) {
-    pending = fetch(shardUrl(name)).then((response) => {
+    pending = fetch(shardUrl(name)).then(async (response) => {
       if (!response.ok) throw new Error(`stroke order ${name}: ${response.status}`);
-      return response.json() as Promise<StrokeShard>;
+      const shard = (await response.json()) as StrokeShard;
+      arrived.set(name, shard);
+      return shard;
     });
     pending.catch(() => shards.delete(name));
     shards.set(name, pending);
   }
   return pending;
+}
+
+/**
+ * Fetches the figure for a character before it is needed.
+ *
+ * The figure appears only once a kanji question is answered, and its shard is
+ * not in the precache, so on a phone the reveal used to wait for a network
+ * round trip after every first answer from a new shard: measured in the
+ * preview with a 400 ms delay on the shard, the reveal took about 550 ms
+ * against about 100 ms for every other question type. Called while the
+ * question is on screen, the fetch overlaps the time spent thinking, and
+ * `useStrokes` then draws on the first frame. A failure is ignored here; the
+ * figure retries when it mounts.
+ */
+export function preloadStrokeOrder(character: string): void {
+  loadShard(shardOf(character)).catch(() => {});
+}
+
+/** The figure's state, if its shard is already here. */
+function stateFromArrived(character: string): State | null {
+  const shard = arrived.get(shardOf(character));
+  if (!shard) return null;
+  const strokes = strokesIn(shard, character);
+  return strokes ? { kind: 'ready', strokes } : { kind: 'missing' };
 }
 
 type State =
@@ -64,7 +93,7 @@ function useStrokes(character: string): State {
     };
   }, [character]);
 
-  return state.for === character ? state.value : { kind: 'loading' };
+  return state.for === character ? state.value : (stateFromArrived(character) ?? { kind: 'loading' });
 }
 
 /** Seconds per stroke, and the pause before the first. */

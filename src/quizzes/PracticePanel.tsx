@@ -168,6 +168,17 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
   const round = scheduled + practice;
 
   /*
+   * Whether Nexo's plan is what sized the round, so the screen can say so.
+   * A round shorter than the count above with no reason given reads as the
+   * app losing questions; naming the plan, and how much of it is already done
+   * today, makes the number checkable.
+   */
+  const doneToday = historyStats?.doneToday ?? 0;
+  const planLeft = activePlan ? Math.max(0, activePlan.maxItems - doneToday) : null;
+  const planSized = planLeft !== null && scheduled > 0 && scheduled === planLeft;
+  const typesInPlay = modes.length === WITH_VOICE.length ? 'all four types' : 'three types';
+
+  /*
    * How much of the round the schedule asked for, kept from the build.
    *
    * The appetite loop is fed with this rather than with the length of the
@@ -389,6 +400,22 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
               <span className="tally__label">not yet seen</span>
             </div>
           </div>
+          {counts.due > 0 ? (
+            // What the due figure is made of. Reading and writing are separate
+            // memories of the same words, so a word can be owed on both.
+            <p className="tally__split">
+              {(
+                [
+                  [counts.dueBy['vocab-reading'], 'reading'],
+                  [counts.dueBy['vocab-writing'], 'writing'],
+                  [counts.dueBy.kanji, 'kanji'],
+                ] as const
+              )
+                .filter(([n]) => n > 0)
+                .map(([n, label]) => `${n.toLocaleString()} ${label}`)
+                .join(' · ')}
+            </p>
+          ) : null}
 
           {pacing ? (
             <>
@@ -412,7 +439,12 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
                   line above has just said eight, so the screen contradicted
                   itself on the first launch of a new account.
                 */}
-                {round} question{round === 1 ? '' : 's'} this time, all four types interleaved
+                {round} question{round === 1 ? '' : 's'} this time
+                {planSized && activePlan
+                  ? doneToday > 0
+                    ? `: Nexo’s plan of ${activePlan.maxItems.toLocaleString()} for today, less ${doneToday.toLocaleString()} already done`
+                    : `, as Nexo’s plan sets for today`
+                  : `, ${typesInPlay} interleaved`}
                 {counts.due > 0 ? ', most overdue first' : ''}.
                 {/*
                   Short, because this sits directly above Start and prose above

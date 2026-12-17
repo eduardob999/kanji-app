@@ -157,6 +157,13 @@ export function QuizFrame({
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [tally, setTally] = useState({ right: 0, wrong: 0 });
   const [round, setRound] = useState(0);
+  /**
+   * The answer before this question, kept so it can still be undone after
+   * Next. Undo used to exist only on the verdict, so a typo noticed one
+   * question later, with the answer field already focused, could not be taken
+   * back; and after a miss the correction step offered no undo at all.
+   */
+  const [previousAnswer, setPreviousAnswer] = useState<{ verdict: Verdict; index: number } | null>(null);
 
   /*
    * Reproducing the answer after a miss.
@@ -238,6 +245,7 @@ export function QuizFrame({
         setQueue(planned);
         setPool(candidates.map((candidate: Candidate) => candidate.item));
         setIndex(0);
+        setPreviousAnswer(null);
         setAnswer('');
         setVerdict(null);
         resetCorrection();
@@ -279,6 +287,21 @@ export function QuizFrame({
   // Every per-question behaviour — how it is prompted, marked and timed —
   // follows from the question's own mode, not from the screen it is on.
   const definition = question && definitions ? definitions[question.quiz] : null;
+
+  /*
+   * The current question's reveal and the next question's, fetched now.
+   *
+   * The next one too, so a round that moves from one shard to another does not
+   * pay for it on the answer after the move either. Both calls are cached, so
+   * a question already fetched for costs nothing.
+   */
+  const upcoming = queue[index + 1];
+  useEffect(() => {
+    if (!definitions) return;
+    for (const planned of [question, upcoming]) {
+      if (planned) definitions[planned.quiz].preload?.(planned.item);
+    }
+  }, [definitions, question, upcoming]);
 
   /**
    * Records one answer and shows the verdict.
@@ -448,13 +471,14 @@ export function QuizFrame({
   );
 
   const next = useCallback(() => {
+    setPreviousAnswer(verdict ? { verdict, index } : null);
     setVerdict(null);
     setAnswer('');
     resetCorrection();
     setIndex((current) => current + 1);
     askedAt.current = Date.now();
     helped.current = false;
-  }, [resetCorrection]);
+  }, [index, resetCorrection, verdict]);
 
   /**
    * "That was a typo."
@@ -483,28 +507,42 @@ export function QuizFrame({
     setVerdict({ ...verdict, result: softened, overridden: true });
   }, [adaptive, user.uid, verdict]);
 
+  /** Puts an answer back as if it had not been given, and asks it again. */
+  const revert = useCallback(
+    (target: Verdict, at: number) => {
+      void undoReview(user.uid, {
+        mode: target.question.mode,
+        level: target.question.level,
+        itemId: target.question.item.id,
+        previous: target.previous,
+      }).catch((error: unknown) => {
+        console.error('[firestore] Undo did not reach the server.', error);
+      });
+
+      setTally((current) => ({
+        right: current.right - (target.correct ? 1 : 0),
+        wrong: current.wrong - (target.correct ? 0 : 1),
+      }));
+      setPreviousAnswer(null);
+      setIndex(at);
+      setVerdict(null);
+      setAnswer('');
+      resetCorrection();
+      askedAt.current = Date.now();
+      helped.current = false;
+    },
+    [resetCorrection, user.uid],
+  );
+
+  /** This question's answer, from the verdict or the correction step. */
   const undo = useCallback(() => {
-    if (!verdict) return;
+    if (verdict) revert(verdict, index);
+  }, [index, revert, verdict]);
 
-    void undoReview(user.uid, {
-      mode: verdict.question.mode,
-      level: verdict.question.level,
-      itemId: verdict.question.item.id,
-      previous: verdict.previous,
-    }).catch((error: unknown) => {
-      console.error('[firestore] Undo did not reach the server.', error);
-    });
-
-    setTally((current) => ({
-      right: current.right - (verdict.correct ? 1 : 0),
-      wrong: current.wrong - (verdict.correct ? 0 : 1),
-    }));
-    setVerdict(null);
-    setAnswer('');
-    resetCorrection();
-    askedAt.current = Date.now();
-    helped.current = false;
-  }, [resetCorrection, user.uid, verdict]);
+  /** The answer before this question, from the answer field. */
+  const undoPrevious = useCallback(() => {
+    if (previousAnswer && !verdict) revert(previousAnswer.verdict, previousAnswer.index);
+  }, [previousAnswer, revert, verdict]);
 
   // Reaching the end of the queue, reported once.
   useEffect(() => {
@@ -745,6 +783,17 @@ export function QuizFrame({
                     Skip this
                   </button>
                 ) : null}
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  // Keeps the focus, and with it the phone keyboard, where it
+                  // is: a blur here would drop the keyboard and move the
+                  // button out from under the finger before the click lands.
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={undo}
+                >
+                  Undo
+                </button>
               </div>
             </div>
           ) : (
@@ -802,6 +851,19 @@ export function QuizFrame({
            * stylesheet, next to the rule that does it.
            */}
           <div className="quiz__actions">
+            {previousAnswer ? (
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                aria-label="Undo the last answer"
+                // See the Undo in the correction step: the answer field keeps
+                // the focus, so the keyboard stays up through the undo.
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={undoPrevious}
+              >
+                Undo
+              </button>
+            ) : null}
             <button
               type="button"
               className="button button--ghost button--small"
