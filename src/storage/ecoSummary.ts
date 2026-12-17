@@ -5,6 +5,7 @@ import { computeBacklog, fallbackCapacity, memoryKey, type BacklogEntry, type Bu
 import { isLevel } from '../domain/items';
 import { parseBucketId } from '../domain/modes';
 import { isEcoSummary, planFor, type EcoStudyPlan, type EcoSummary } from '../eco/contract';
+import { nextStudyStep, publishNextStep, showDueBadge } from '../eco/nextStep';
 import { readBufferSettingFromCache, readPlanFromCache } from './backlog';
 
 /**
@@ -173,6 +174,11 @@ export async function maybeWriteEcoSummary(
       },
       new Date(now),
     );
+    if (isEcoSummary(summary) && typeof window !== 'undefined') {
+      // Local only, written or not: the icon count and the way on to JLPT once today's block is done.
+      showDueBadge(summary.dueNow);
+      publishNextStep(nextStudyStep(summary, plan, now));
+    }
     if (!isEcoSummary(summary) || !shouldWriteEco(reason, readMemo(), summary, now)) return null;
     writeMemo({ at: now, last: summary });
     // Not awaited for the caller's sake: offline, the promise stays pending

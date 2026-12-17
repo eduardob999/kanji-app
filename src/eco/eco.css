@@ -30,6 +30,9 @@
 }
 .eco-back:hover { background: var(--accent-wash); }
 .eco-back:active { transform: scale(0.97); }
+/* Today's Kanjiba block is done: the same chip, filled, carries him on to JLPT. */
+.eco-back--next { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.eco-back--next:hover { background: var(--accent); filter: brightness(1.08); }
 
 /* The sources list on About: a quiet definition list. */
 .eco-sources { display: grid; gap: var(--eco-space-4); margin: 0; }
