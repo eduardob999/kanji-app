@@ -144,10 +144,10 @@ Worth doing when there is reason to:
 
 - **Virtualise Browse** if it ever becomes a screen people scroll rather than
   search. It renders the first 300 matches today.
-- **Fewer bytes on first load.** 897 kB is @firebase/firestore, @firebase/auth
-  and react-dom, plus re2js which firestore hard-depends on; the app's own code
-  is under 150 kB of it. Splitting would defer parse rather than bytes, and the
-  service worker precaches everything anyway.
+- **Fewer bytes on first load.** 780 kB (237 kB gzipped), of which
+  @firebase/firestore and @firebase/auth are 473 kB. Browse, Progress, Tools and
+  the optimiser load on demand, and re2js, which firestore hard-depends on for
+  queries this app never writes, is aliased to `src/shims/re2js.ts`.
 - **Name the Tatoeba author on the sentence reveal.** `public/tatoeba-authors.json`
   (built by `scripts/build-sentence-authors.mjs`, never by rebuilding a pack)
   maps each sentence id to its author; About links it today. Showing "by
