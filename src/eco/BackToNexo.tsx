@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ECO_APPS } from './contract';
-import { NEXT_EVENT, readNextStep } from './nextStep';
+import { NEXT_EVENT, readNextStep, type NextStep } from './nextStep';
 
 const KEY = 'kanjiba:from';
 
@@ -20,14 +20,20 @@ export function cameFromNexo(): boolean {
   }
 }
 
-/** A small chip in the top bar: on to JLPT when today's block is done, else back to Nexo when opened from it. */
-export function BackToNexo() {
+/** Where a finished block leads, kept current while the screen is open. */
+export function useNextStep(): NextStep | null {
   const [next, setNext] = useState(readNextStep);
   useEffect(() => {
     const on = () => setNext(readNextStep());
     window.addEventListener(NEXT_EVENT, on);
     return () => window.removeEventListener(NEXT_EVENT, on);
   }, []);
+  return next;
+}
+
+/** A small chip in the top bar: on to JLPT when today's block is done, else back to Nexo when opened from it. */
+export function BackToNexo() {
+  const next = useNextStep();
   // Today's Kanjiba block is done and Nexo planned JLPT: the chip carries him on instead of back.
   if (next) {
     return (

@@ -15,13 +15,17 @@ import { SyncBadge } from '../components/SyncBadge';
 import { AudioPanel } from '../quizzes/AudioPanel';
 import { FillInPanel } from '../quizzes/FillInPanel';
 import { KanjiWritingPanel } from '../quizzes/KanjiWritingPanel';
-import { PracticePanel, SessionSummary } from '../quizzes/PracticePanel';
+import { PracticePanel, RationNote } from '../quizzes/PracticePanel';
+import { RoundRecap, type RoundResult } from '../quizzes/RoundRecap';
+import { duesFrom } from '../domain/studyStats';
+import { TabIcon } from '../components/TabIcon';
 import { VocabReadingPanel } from '../quizzes/VocabReadingPanel';
 import { AnswerInput } from '../input/AnswerInput';
-import { AHEAD_SUFFIX, BACKLOG_SUFFIX, EMPTY_SUFFIX, PLANDONE_SUFFIX, previewUser } from './fixtures';
+import { AHEAD_SUFFIX, BACKLOG_SUFFIX, EMPTY_SUFFIX, PLANDONE_SUFFIX, previewEntries, previewHistory, previewUser } from './fixtures';
 import { EcoPreview } from './EcoPreview';
 import { BackToNexo } from '../eco/BackToNexo';
 import { StrokeOrder } from '../components/StrokeOrder';
+import type { StudyItem } from '../domain/items';
 
 /**
  * The answer inputs on their own.
@@ -99,6 +103,47 @@ function StrokePreview() {
 }
 
 /**
+ * The recap with a made-up round: reaching the real one means answering every
+ * question. Real corpus entries, including the longest readings and meaning in
+ * it, because the misses list is where a long entry lands.
+ */
+function RecapPreview({ misses }: { misses: number }) {
+  const items: StudyItem[] = [
+    { id: '憂鬱|ゆううつ', word: '憂鬱', reading: 'ゆううつ', meaning: 'depression; melancholy; dejection; gloom' },
+    { id: '代', kanji: '代', readings: ['ダイ', 'タイ', 'か.わる', 'かわ.る', 'か.わり', '-が.わり', 'か.える', 'よ', 'しろ'], meaning: 'substitute; change; convert; replace; period; age; counter for decades of ages, eras, etc.; generation; charge; rate; fee' },
+    { id: '誕生日|たんじょうび', word: '誕生日', reading: 'たんじょうび', meaning: 'birthday' },
+    { id: '土', kanji: '土', readings: ['ド', 'ト', 'つち'], meaning: 'soil; earth; ground; Turkey' },
+  ];
+  const results: RoundResult[] = Array.from({ length: 15 }, (_, i) => {
+    const item = items[i % items.length]!;
+    const kanji = 'kanji' in item;
+    return {
+      question: {
+        quiz: kanji ? 'kanji-writing' : i % 8 < 4 ? 'vocab-reading' : 'fill-in',
+        mode: kanji ? 'kanji' : 'vocab-reading',
+        level: '3',
+        item: { ...item, id: `${item.id}${i < 4 ? '' : i}` },
+        state: null,
+        overdueDays: 0,
+      },
+      correct: i >= misses,
+      given: i % 2 === 0 ? 'ゆうつ' : '',
+      elapsedMs: 9_000 + i * 700,
+    };
+  });
+  return (
+    <RoundRecap
+      results={results}
+      dues={duesFrom(previewEntries(), undefined)}
+      history={previewHistory()}
+      note={<RationNote offered={15} right={15 - misses} wrong={misses} appetite={8} />}
+      onAgain={() => {}}
+      onDrill={() => {}}
+    />
+  );
+}
+
+/**
  * A way to look at every screen without signing in.
  *
  * The app is behind Google auth, so a headless browser sees the splash and
@@ -146,8 +191,10 @@ const SCREENS = {
   ],
   summary: [
     'Session done',
-    () => <SessionSummary offered={18} right={16} wrong={2} appetite={8} onAgain={() => {}} />,
+    () => <RecapPreview misses={2} />,
   ],
+  'summary-clean': ['Session done, nothing missed', () => <RecapPreview misses={0} />],
+  'summary-rough': ['Session done, many missed', () => <RecapPreview misses={8} />],
   reading: ['Vocab reading', () => <VocabReadingPanel user={previewUser} />],
   writing: ['Kanji writing', () => <KanjiWritingPanel user={previewUser} />],
   fill: ['Fill in the blank', () => <FillInPanel user={previewUser} />],
@@ -170,11 +217,24 @@ const SCREENS = {
 
 type ScreenKey = keyof typeof SCREENS;
 
+/** Which tab is lit, where it is not Study. */
+const TAB_OF: Partial<Record<ScreenKey, string>> = {
+  browse: 'Browse',
+  progress: 'Progress',
+  scheduler: 'Tools',
+  input: 'Tools',
+  appearance: 'Tools',
+  sound: 'Tools',
+  account: 'Tools',
+  suggest: 'Tools',
+  about: 'Tools',
+};
+
 /** Screens the app shows without the shell around them. */
 const BARE = new Set<ScreenKey>(['signin']);
 
 function screenFromHash(): ScreenKey | null {
-  const raw = window.location.hash.replace(/^#\/preview\/?/, '').trim();
+  const raw = window.location.hash.replace(/^#\/preview\/?/, '').replace(/\?.*$/, '').trim();
   // `practice-empty` is `practice` rendered against a brand-new account and
   // `practice-ahead` is the same screen with the queue cleared; the storage
   // layer reads the suffix, so all this has to do is find the screen.
@@ -273,11 +333,9 @@ export function PreviewApp() {
         {render()}
       </main>
       <nav className="tabbar" aria-label="Sections">
-        {['Study', 'Browse', 'Progress', 'Tools'].map((label, i) => (
-          <button key={label} type="button" className={`tabbar__tab${i === 0 ? ' tabbar__tab--active' : ''}`}>
-            <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="tabbar__icon" aria-hidden="true">
-              <rect x="4" y="4" width="16" height="16" rx="2" />
-            </svg>
+        {['Study', 'Browse', 'Progress', 'Tools'].map((label) => (
+          <button key={label} type="button" className={`tabbar__tab${label === (TAB_OF[screen] ?? 'Study') ? ' tabbar__tab--active' : ''}`}>
+            <TabIcon section={label.toLowerCase()} />
             {label}
           </button>
         ))}

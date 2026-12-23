@@ -1,9 +1,11 @@
 import { Timestamp } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import type { ReviewRecord } from '../domain/optimiser';
+import type { AnswerRecord } from '../domain/studyStats';
+import { QUIZ_MODES, REVIEW_MODES, reviewModeFor } from '../domain/modes';
 import type { ItemReviewState } from '../domain/review';
 import type { UserProfile } from '../types';
-import type { BacklogView } from '../domain/backlog';
+import type { BacklogEntry, BacklogView } from '../domain/backlog';
 import type { EcoAppPlan } from '../eco/contract';
 
 /**
@@ -212,7 +214,7 @@ export function previewLookup(mode: string, itemId: string): ItemReviewState | n
 }
 
 /**
- * Forty days of uneven practice, as a history that hangs together.
+ * Sixteen weeks of uneven practice, as a history that hangs together.
  *
  * The first version gave every entry a unique item id, which made it useless
  * for the one screen that most needed it: calibration compares what the model
@@ -232,17 +234,17 @@ export function previewLookup(mode: string, itemId: string): ItemReviewState | n
  * real regression behind an unbelievable one. Forgetting that grows with the
  * interval produces a curve someone could recognise.
  */
-export function previewHistory(): ReviewRecord[] {
+export function previewHistory(): (ReviewRecord & AnswerRecord)[] {
   if (isPreviewEmpty()) return [];
 
-  const out: ReviewRecord[] = [];
+  const out: (ReviewRecord & AnswerRecord)[] = [];
   const lastSeen = new Map<string, number>();
   const POOL = 220;
 
-  for (let day = 39; day >= 0; day -= 1) {
+  for (let day = 110; day >= 0; day -= 1) {
     // A couple of gaps, so the streak and the activity strip have something to
     // show other than an unbroken block.
-    if (day === 3 || day === 4 || day === 11) continue;
+    if (day === 3 || day === 4 || day === 11 || (day > 62 && day < 73) || (day > 39 && day % 6 === 0)) continue;
 
     const at = now - day * DAY;
     const count = 5 + ((day * 7) % 25);
@@ -265,6 +267,9 @@ export function previewHistory(): ReviewRecord[] {
       out.push({
         itemId,
         at,
+        // A quiz kind per item, so an item's repeats are of one memory.
+        quiz: QUIZ_MODES[(day * 13 + i * 7) % POOL % 4]!,
+        mode: reviewModeFor(QUIZ_MODES[(day * 13 + i * 7) % POOL % 4]!),
         result: previous !== undefined && roll > recall ? 'fail' : 'good',
         elapsedDays,
       });
@@ -274,4 +279,21 @@ export function previewHistory(): ReviewRecord[] {
   }
 
   return out;
+}
+
+/** The schedule as plain numbers, for the forecast and the recap. */
+export function previewEntries(): BacklogEntry[] {
+  return Array.from({ length: 900 }, (_, i) => REVIEW_MODES[i % 3]!).flatMap((mode, i) => {
+    const state = previewLookup(mode, `preview-${i}`);
+    if (!state?.dueAt || !state.lastReviewedAt) return [];
+    return [{
+      mode,
+      itemId: `preview-${i}`,
+      level: '3' as const,
+      s: state.stability ?? 1,
+      // Off the round hour, so some of today's fall later today.
+      due: state.dueAt.toMillis() + (i % 24) * 900_000,
+      last: state.lastReviewedAt.toMillis(),
+    }];
+  });
 }

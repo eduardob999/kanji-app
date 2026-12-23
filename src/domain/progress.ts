@@ -164,7 +164,7 @@ export interface Streaks {
   /** Reviews answered today. */
   today: number;
   totalReviews: number;
-  /** Days with at least one review, most recent first, for the activity strip. */
+  /** Days with at least one review. */
   activeDays: Set<string>;
 }
 
@@ -206,24 +206,4 @@ export function streaksFrom(timestamps: readonly number[], now: Date): Streaks {
   }
 
   return { current, longest, today, totalReviews: timestamps.length, activeDays };
-}
-
-/**
- * The last `weeks` weeks of activity, oldest first, as one entry per day.
- *
- * Used for the little contribution-graph strip. Returns the day key and whether
- * anything was answered, and nothing about how much: a day you did ten reviews
- * and a day you did two hundred are both days you turned up, and shading by
- * volume rewards binges over habit.
- */
-export function activityStrip(
-  streaks: Streaks,
-  now: Date,
-  weeks = 8,
-): { day: string; active: boolean }[] {
-  const days = weeks * 7;
-  return Array.from({ length: days }, (_, i) => {
-    const day = dayKey(shiftDays(now, -(days - 1 - i)));
-    return { day, active: streaks.activeDays.has(day) };
-  });
 }

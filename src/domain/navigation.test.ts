@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   HOME_NODE_ID,
   NAV_ROOT,
+  browseTarget,
   hashFor,
   isLeaf,
+  itemHref,
   leavesUnder,
   nodeFromHash,
   parentOf,
@@ -111,5 +113,19 @@ describe('the navigation tree', () => {
     expect(leavesUnder(NAV_ROOT).map((leaf) => leaf.id).sort()).toEqual(
       leaves.map((leaf) => leaf.id).sort(),
     );
+  });
+});
+
+describe('a link to one entry in Browse', () => {
+  it('opens Browse on the kind, level and word it names', () => {
+    const vocab = itemHref('憂鬱|ゆううつ', '1a');
+    expect(nodeFromHash(vocab).id).toBe('browse');
+    expect(browseTarget(vocab)).toEqual({ type: 'vocab', level: '1a', q: '憂鬱' });
+    expect(browseTarget(itemHref('土', '5'))).toEqual({ type: 'kanji', level: '5', q: '土' });
+  });
+
+  it('ignores a plain hash and a level that does not exist', () => {
+    expect(browseTarget('#/browse')).toBeNull();
+    expect(browseTarget('#/browse?q=x&level=9')).toBeNull();
   });
 });

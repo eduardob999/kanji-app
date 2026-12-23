@@ -15,18 +15,11 @@ import { useSyncStatus } from '../hooks/useSyncStatus';
 import { useModelFit } from '../hooks/useModelFit';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { EMPTY_MODEL } from '../storage/modelState';
-import { AccountPanel } from './AccountPanel';
 import { useTheme } from '../hooks/useTheme';
 import { useBackground } from '../hooks/useBackground';
-import { AppearancePanel } from './AppearancePanel';
 import { AppMark } from './AppMark';
-import { BrowsePanel } from './BrowsePanel';
-import { AboutPanel } from './AboutPanel';
-import { WordListPanel } from './WordListPanel';
-import { SchedulerPanel } from './SchedulerPanel';
-import { SoundPanel } from './SoundPanel';
-import { ProgressPanel } from './ProgressPanel';
-import { InputMethodPanel } from './InputMethodPanel';
+import { TabIcon } from './TabIcon';
+import { LazyScreen, screenChunk, warmScreens } from './LazyScreen';
 import { KanjiWritingPanel } from '../quizzes/KanjiWritingPanel';
 import { FillInPanel } from '../quizzes/FillInPanel';
 import { AudioPanel } from '../quizzes/AudioPanel';
@@ -35,6 +28,22 @@ import { VocabReadingPanel } from '../quizzes/VocabReadingPanel';
 import { BackToNexo } from '../eco/BackToNexo';
 import { useEcoSummary } from '../eco/useEcoSummary';
 import { useBacklogMaintenance } from '../hooks/useBacklogMaintenance';
+
+/*
+ * Everything a round does not need, fetched after it. The quizzes stay in the
+ * entry, because the app opens on one. Every chunk is in the service worker's
+ * precache list, so this splits when code is parsed and not whether it is there
+ * offline.
+ */
+const AccountPanel = screenChunk(() => import('./AccountPanel').then((m) => m.AccountPanel));
+const AppearancePanel = screenChunk(() => import('./AppearancePanel').then((m) => m.AppearancePanel));
+const BrowsePanel = screenChunk(() => import('./BrowsePanel').then((m) => m.BrowsePanel));
+const AboutPanel = screenChunk(() => import('./AboutPanel').then((m) => m.AboutPanel));
+const WordListPanel = screenChunk(() => import('./WordListPanel').then((m) => m.WordListPanel));
+const SchedulerPanel = screenChunk(() => import('./SchedulerPanel').then((m) => m.SchedulerPanel));
+const SoundPanel = screenChunk(() => import('./SoundPanel').then((m) => m.SoundPanel));
+const ProgressPanel = screenChunk(() => import('./ProgressPanel').then((m) => m.ProgressPanel));
+const InputMethodPanel = screenChunk(() => import('./InputMethodPanel').then((m) => m.InputMethodPanel));
 
 /**
  * The app shell: one screen at a time, and the way between them.
@@ -71,6 +80,9 @@ export function AppShell({ user }: AppShellProps) {
   useTheme(profile?.kanjiba.accentHue, profile?.kanjiba.groundHue);
   useBackground(user, profile?.kanjiba.backgroundDim);
   const [nodeId, setNodeId] = useState<string>(() => nodeFromHash(window.location.hash).id);
+
+  // Once the first screen has settled, so the other tabs open without a wait.
+  useEffect(warmScreens, []);
 
   const go = useCallback((id: string) => {
     setNodeId(id);
@@ -209,7 +221,7 @@ export function AppShell({ user }: AppShellProps) {
 
       <main className="content" id="main" tabIndex={-1} data-node={node.id}>
         {isLeaf(node) ? (
-          renderScreen(node.screen!)
+          <LazyScreen key={node.id}>{renderScreen(node.screen!)}</LazyScreen>
         ) : (
           <>
             <header className="section-head">
@@ -260,56 +272,6 @@ export function AppShell({ user }: AppShellProps) {
       </nav>
     </div>
   );
-}
-
-/**
- * Tab icons, drawn rather than shipped.
- *
- * Inline SVG so they render from the service worker cache like everything else,
- * and so they take `currentColor` from the active state instead of needing two
- * files each.
- */
-function TabIcon({ section }: { section: string }) {
-  const common = {
-    width: 22,
-    height: 22,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.8,
-    'aria-hidden': true,
-    className: 'tabbar__icon',
-  } as const;
-
-  switch (section) {
-    // A writing frame, as on the icon.
-    case 'study':
-      return (
-        <svg {...common}>
-          <rect x="4" y="4" width="16" height="16" rx="2" />
-          <path d="M8 11h8M12 7.5v9" strokeLinecap="round" />
-        </svg>
-      );
-    // Stacked cards.
-    case 'browse':
-      return (
-        <svg {...common} strokeLinecap="round">
-          <path d="M4 7h16M4 12h16M4 17h10" />
-        </svg>
-      );
-    case 'progress':
-      return (
-        <svg {...common} strokeLinecap="round">
-          <path d="M6 15v4M12 10v9M18 6v13" />
-        </svg>
-      );
-    default:
-      return (
-        <svg {...common}>
-          <circle cx="12" cy="12" r="8.5" />
-        </svg>
-      );
-  }
 }
 
 /**

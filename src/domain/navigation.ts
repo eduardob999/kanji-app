@@ -1,3 +1,5 @@
+import { isLevel, type DeckType, type Level } from './items';
+
 /**
  * The app's navigation tree.
  *
@@ -236,7 +238,28 @@ export function hashFor(id: string): string {
 
 /** The node a hash refers to, falling back to home for anything unrecognised. */
 export function nodeFromHash(hash: string): NavNode {
-  const id = hash.replace(/^#\/?/, '').trim();
+  const id = hash.replace(/^#\/?/, '').replace(/\?.*$/, '').trim();
   if (!id) return findNode(HOME_NODE_ID)!;
   return findNode(id) ?? findNode(HOME_NODE_ID)!;
+}
+
+/**
+ * One entry in Browse, as a hash: `#/browse?level=3&q=憂鬱`.
+ *
+ * The level travels with it because Browse holds one deck at a time. The kind
+ * is in the id: vocabulary ids are `word|reading`, kanji ids are the character.
+ */
+export function itemHref(itemId: string, level: Level): string {
+  const [word = itemId, reading] = itemId.split('|');
+  const query = new URLSearchParams({ type: reading === undefined ? 'kanji' : 'vocab', level, q: word });
+  return `#/browse?${query.toString()}`;
+}
+
+/** What Browse was asked to open on, or null for its ordinary first screen. */
+export function browseTarget(hash: string): { type: DeckType; level: Level; q: string } | null {
+  const query = new URLSearchParams(hash.split('?')[1] ?? '');
+  const level = query.get('level');
+  const q = query.get('q');
+  if (!q || !isLevel(level)) return null;
+  return { type: query.get('type') === 'vocab' ? 'vocab' : 'kanji', level, q };
 }

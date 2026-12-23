@@ -5,9 +5,7 @@ import type { ItemReviewState } from './review';
 import {
   FAMILIAR_FROM,
   KNOWN_FROM,
-  activityStrip,
   bandFor,
-  dayKey,
   streaksFrom,
   summarise,
   summariseLevel,
@@ -203,20 +201,5 @@ describe('streaksFrom', () => {
       new Date('2026-09-02T10:00:00').getTime(),
     ];
     expect(streaksFrom(days, across).current).toBe(3);
-  });
-});
-
-describe('activityStrip', () => {
-  it('returns one cell per day, oldest first, ending today', () => {
-    const strip = activityStrip(streaksFrom([NOW.getTime()], NOW), NOW, 8);
-
-    expect(strip).toHaveLength(56);
-    expect(strip.at(-1)!.day).toBe(dayKey(NOW));
-    expect(strip.at(-1)!.active).toBe(true);
-  });
-
-  it('marks only days with reviews', () => {
-    const strip = activityStrip(streaksFrom([NOW.getTime() - 3 * DAY], NOW), NOW, 1);
-    expect(strip.filter((d) => d.active)).toHaveLength(1);
   });
 });

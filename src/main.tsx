@@ -1,7 +1,6 @@
-import { StrictMode } from 'react';
+import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { PreviewApp } from './preview/PreviewApp';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 import { watchKeyboardInset, watchTabBar } from './viewport';
 import './eco/tokens.css';
@@ -18,13 +17,18 @@ if (!container) {
  * The preview harness, for looking at screens without signing in.
  *
  * `import.meta.env.DEV` is a compile-time constant, so this whole branch —
- * and the modules it reaches — is eliminated from a production build.
+ * and the modules it reaches — is eliminated from a production build. Imported
+ * on demand because it names every screen: a static import would put them all
+ * back in the entry, which is what the shell splits out.
  */
-const previewing = import.meta.env.DEV && window.location.hash.startsWith('#/preview');
+const root = createRoot(container);
+const show = (app: ReactNode) => root.render(<StrictMode>{app}</StrictMode>);
 
-createRoot(container).render(
-  <StrictMode>{previewing ? <PreviewApp /> : <App />}</StrictMode>,
-);
+if (import.meta.env.DEV && window.location.hash.startsWith('#/preview')) {
+  void import('./preview/PreviewApp').then(({ PreviewApp }) => show(<PreviewApp />));
+} else {
+  show(<App />);
+}
 
 registerServiceWorker();
 

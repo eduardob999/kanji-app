@@ -4,8 +4,10 @@ import { buildEcoSummary, sameSummary, type EcoItem } from '../domain/ecoSummary
 import { computeBacklog, fallbackCapacity, memoryKey, type BacklogEntry, type BufferSetting } from '../domain/backlog';
 import { isLevel } from '../domain/items';
 import { parseBucketId } from '../domain/modes';
-import { isEcoSummary, planFor, type EcoStudyPlan, type EcoSummary } from '../eco/contract';
+import { mergeHistory } from '../domain/ecoInsight';
+import { isEcoSummary, planFor, readInsight, type EcoStudyPlan, type EcoSummary } from '../eco/contract';
 import { nextStudyStep, publishNextStep, showDueBadge } from '../eco/nextStep';
+import { knownHistory } from './historyMemo';
 import { readBufferSettingFromCache, readPlanFromCache } from './backlog';
 
 /**
@@ -63,6 +65,7 @@ export function ecoItemsFromBuckets(docs: { id?: string; data: () => DocumentDat
       const last = v['last'];
       if (typeof due !== 'number' || typeof last !== 'number') continue;
       const item: EcoItem = { due, last, reps: typeof v['r'] === 'number' ? v['r'] : 1 };
+      if (typeof v['l'] === 'number') item.lapses = v['l'];
       if (parsed && level && typeof v['s'] === 'number') {
         const entry: BacklogEntry = { mode: parsed.mode, itemId, level, s: v['s'], due, last };
         if (typeof v['i'] === 'number') entry.i = v['i'];
@@ -164,22 +167,34 @@ export async function maybeWriteEcoSummary(
       };
     }
 
-    const summary = buildEcoSummary(
+    const memo = readMemo();
+    const built = buildEcoSummary(
       {
         items: shown,
         log: items.map((i) => i.last),
+        history: knownHistory(uid),
         appVersion: options.appVersion,
         ...(options.newPerDay !== undefined ? { newPerDay: options.newPerDay } : {}),
         ...(backlog ? { backlog } : {}),
       },
       new Date(now),
     );
+    // The document replaces the last one whole, so days this launch did not
+    // load are carried over from what this device last wrote.
+    const last = readInsight(memo?.last);
+    const history = mergeHistory(last.history, built.history);
+    const accuracy30 = built.accuracy30 ?? last.accuracy30;
+    const summary = {
+      ...built,
+      ...(history.length > 0 ? { history } : {}),
+      ...(built.history || accuracy30 !== null ? { accuracy30 } : {}),
+    };
     if (isEcoSummary(summary) && typeof window !== 'undefined') {
       // Local only, written or not: the icon count and the way on to JLPT once today's block is done.
       showDueBadge(summary.dueNow);
       publishNextStep(nextStudyStep(summary, plan, now));
     }
-    if (!isEcoSummary(summary) || !shouldWriteEco(reason, readMemo(), summary, now)) return null;
+    if (!isEcoSummary(summary) || !shouldWriteEco(reason, memo, summary, now)) return null;
     writeMemo({ at: now, last: summary });
     // Not awaited for the caller's sake: offline, the promise stays pending
     // until the server acknowledges, and the cache already holds the write.

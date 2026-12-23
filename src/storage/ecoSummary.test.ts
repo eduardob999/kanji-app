@@ -20,6 +20,7 @@ const sdk = vi.hoisted(() => ({
 vi.mock('firebase/firestore', () => sdk);
 vi.mock('../firebase', () => ({ db: {} }));
 
+const { rememberHistory } = await import('./historyMemo');
 const { maybeWriteEcoSummary, shouldWriteEco, ecoItemsFromBuckets, ECO_THROTTLE_MS } = await import('./ecoSummary');
 
 const HOUR = 3_600_000;
@@ -95,6 +96,27 @@ describe('eco summary writer with the backlog buffer', () => {
     expect(summary?.dueNow).toBe(60);
     expect(summary).toMatchObject({ buffered: 340, todayTarget: 60, newToday: 0 });
     expect(summary?.headline).toMatch(/^60 today · 340 in buffer, clear by /);
+  });
+});
+
+describe('the v1.2 fields', () => {
+  it('carries a loaded history, and still makes no server read', async () => {
+    for (const fn of Object.values(sdk)) fn.mockClear();
+    const cached = { empty: false, docs: [bucket({ a: { s: 1, d: 5, due: now - HOUR, last: now - 2 * HOUR, r: 3, l: 1 } })] };
+    sdk.getDocsFromCache.mockResolvedValue(cached);
+    const before = await maybeWriteEcoSummary('u2', 'round-end', { appVersion: 'before' });
+    expect(before).not.toHaveProperty('history');
+    expect(before).toMatchObject({ forecast: expect.arrayContaining([1]), weak: [] });
+
+    rememberHistory('u2', [{ itemId: 'a', at: now, result: 'good' }]);
+    const after = await maybeWriteEcoSummary('u2', 'round-end', { appVersion: 'after' });
+    expect(after).toMatchObject({ history: [{ n: 1, right: 1 }], accuracy30: null });
+    // Another learner's log is never attached.
+    expect(await maybeWriteEcoSummary('u3', 'round-end', { appVersion: 'other' })).not.toHaveProperty('accuracy30', 1);
+    for (const read of [sdk.getDoc, sdk.getDocs, sdk.getDocFromServer, sdk.getDocsFromServer, sdk.onSnapshot]) {
+      expect(read).not.toHaveBeenCalled();
+    }
+    sdk.getDocsFromCache.mockReset();
   });
 });
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { REVIEW_MODES, reviewModeLabel, type ReviewMode } from '../domain/modes';
-import { fitWeights, MIN_REVIEWS_TO_FIT, type FitResult } from '../domain/optimiser';
+import type { FitResult } from '../domain/optimiser';
 import { loadReviewHistory } from '../storage/reviewLog';
 import { saveFittedModel, weightsFor, type AdaptiveModel } from '../storage/modelState';
 import { describeFailure } from '../domain/failure';
@@ -82,6 +82,8 @@ export function useModelFit(user: User, adaptive: AdaptiveModel, auto = true): M
       setError(null);
 
       try {
+        // Only ever run once the app is idle, so it is not in the first load.
+        const { fitWeights, MIN_REVIEWS_TO_FIT } = await import('../domain/optimiser');
         const model = adaptiveRef.current;
         const fits: ModeFit[] = [];
 

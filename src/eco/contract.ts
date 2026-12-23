@@ -142,6 +142,42 @@ export function planFor(plan: EcoStudyPlan | null, app: EcoStudyApp, now: number
   return plan.apps[app] ?? null;
 }
 
+// eco-contract v1.2 (additive, 2026-12-24)
+export interface EcoDay {
+  /** Asia/Tokyo day, YYYY-MM-DD. */
+  day: string;
+  /** Answers given that day. */
+  n: number;
+  /** How many were right on the first try. */
+  right: number;
+}
+
+/** Optional fields a study app may add to its EcoSummary, beside EcoSummaryExtras. */
+export interface EcoSummaryInsight {
+  /** Days with at least one answer, ascending, the last 126 days at most. */
+  history?: EcoDay[];
+  /** Reviews falling due per day, starting today (index 0 includes what is due now), 14 entries. */
+  forecast?: number[];
+  /** Share right on the first try over the last 30 days, 0..1, or null under 20 answers. */
+  accuracy30?: number | null;
+  /** Up to 5 things he misses most, for the Study page. href is an ECO deep link. */
+  weak?: { label: string; note: string; href: string }[];
+}
+
+/** Drops anything malformed; an old or partial doc gives empty values. Pure. */
+export function readInsight(x: unknown): Required<EcoSummaryInsight> {
+  const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const history = (Array.isArray(o.history) ? o.history : []).filter((d): d is EcoDay =>
+    !!d && /^\d{4}-\d{2}-\d{2}$/.test((d as EcoDay).day) && num((d as EcoDay).n) && num((d as EcoDay).right)).slice(-126);
+  const forecast = (Array.isArray(o.forecast) ? o.forecast : []).filter(num).slice(0, 14);
+  const accuracy30 = num(o.accuracy30) && o.accuracy30 <= 1 ? o.accuracy30 : null;
+  const weak = (Array.isArray(o.weak) ? o.weak : []).filter((w): w is { label: string; note: string; href: string } =>
+    !!w && typeof w.label === 'string' && typeof w.note === 'string' && typeof w.href === 'string'
+    && w.href.startsWith(ECO_ORIGIN + '/')).slice(0, 5);
+  return { history, forecast, accuracy30, weak };
+}
+
 // eco-contract v1, guest actions
 export type GuestActionType =
   | 'reminder.forHim'      // a TASK card in his lane at a time she picks

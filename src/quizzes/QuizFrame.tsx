@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
 import { DEFAULT_INPUT_METHOD } from '../domain/inputMethod';
 import { gradeAnswer, gradeLabel, downgrade } from '../domain/grading';
@@ -10,6 +10,7 @@ import { describeInterval } from '../domain/scheduler';
 import { planSession, type Candidate, type PlannedQuestion, type ReviewLookup } from '../domain/sessionPlanner';
 import { levelLabel, type StudyItem } from '../domain/items';
 import { usesSentences, type QuizSource } from './source';
+import { duesFrom } from '../domain/studyStats';
 import { buildChoices } from '../domain/distractors';
 import { playCue } from '../audio/cues';
 import { useFitToBox } from '../hooks/useFitToBox';
@@ -18,7 +19,10 @@ import { useUserProfile } from '../hooks/useUserProfile';
 import { AnswerInput } from '../input/AnswerInput';
 import { recordReview, undoReview } from '../storage/reviewState';
 import { appendReview } from '../storage/reviewLog';
+import { knownHistory } from '../storage/historyMemo';
 import { EMPTY_MODEL, saveFluency, weightsFor } from '../storage/modelState';
+import { RoundRail } from './RoundRail';
+import { RoundRecap, type RoundResult } from './RoundRecap';
 
 /**
  * The shape every quiz has: prompt, answer, verdict, on to the next.
@@ -90,19 +94,14 @@ export interface QuizFrameProps {
    */
   silent?: boolean;
   /**
-   * What to show when the queue runs out, if the default is not enough.
+   * A line to add to the recap when the queue runs out.
    *
-   * The practice screen has more to say than a tally: it is where the schedule
-   * reports back, and the size of the next round's ration was just decided by
-   * how this one went. The single-mode drills have nothing to add and pass
+   * The practice screen has one: the size of the next round's ration was just
+   * decided by how this one went. The single-mode drills have nothing to add
+   * and pass nothing. Not asked for after a drill of the misses, which decides
    * nothing.
    */
-  renderFinished?: (outcome: {
-    offered: number;
-    right: number;
-    wrong: number;
-    again: () => void;
-  }) => ReactNode;
+  renderNote?: (outcome: { offered: number; right: number; wrong: number }) => ReactNode;
 }
 
 interface Verdict {
@@ -133,10 +132,10 @@ export function QuizFrame({
   emptyBody = 'Everything in this mode is scheduled for later. Come back when something is due, or pick another mode.',
   onPlanned,
   onFinished,
-  renderFinished,
+  renderNote,
   silent = false,
 }: QuizFrameProps) {
-  const { lookup, ready: statesReady, error: reviewError } = useReviewStates(user);
+  const { lookup, ready: statesReady, error: reviewError, entries, backlog } = useReviewStates(user);
   const { profile } = useUserProfile(user);
   const inputMethod = profile?.kanjiba.inputMethod ?? DEFAULT_INPUT_METHOD;
   const adaptive = profile?.kanjiba.adaptive ?? EMPTY_MODEL;
@@ -156,7 +155,19 @@ export function QuizFrame({
   const [answer, setAnswer] = useState('');
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [tally, setTally] = useState({ right: 0, wrong: 0 });
+  /** Every answer this round, in order. Feeds the rail and the recap. */
+  const [results, setResults] = useState<RoundResult[]>([]);
   const [round, setRound] = useState(0);
+  /**
+   * The misses to go over instead of planning a round, set by the recap.
+   *
+   * They are asked exactly as the practice tail asks a word already met:
+   * marked as extra, graded, logged and scheduled by the same calls. The
+   * scheduler's own same-sitting rule keeps a word missed minutes ago coming
+   * back later today however well it is answered now. A drill is not reported
+   * to `onPlanned` or `onFinished`, so it says nothing about the ration.
+   */
+  const drillRef = useRef<readonly PlannedQuestion[] | null>(null);
   /**
    * The answer before this question, kept so it can still be undone after
    * Next. Undo used to exist only on the verdict, so a typo noticed one
@@ -220,7 +231,14 @@ export function QuizFrame({
     loadQuiz()
       .then(async ({ candidates, definitions: loaded, ensureSentences }) => {
         if (!live) return;
-        const planned = buildQueue(candidates, lookupRef.current, new Date());
+        const drill = drillRef.current;
+        const planned = drill
+          ? drill.map((missed) => ({
+              ...missed,
+              state: lookupRef.current(missed.mode, missed.item.id),
+              unscheduled: true,
+            }))
+          : buildQueue(candidates, lookupRef.current, new Date());
 
         /*
          * The examples for the levels this round actually landed on, and no
@@ -250,11 +268,12 @@ export function QuizFrame({
         setVerdict(null);
         resetCorrection();
         setTally({ right: 0, wrong: 0 });
+        setResults([]);
         askedAt.current = Date.now();
         helped.current = false;
         reported.current = false;
         setStatus(planned.length > 0 ? 'ready' : 'empty');
-        if (planned.length > 0) onPlanned?.(planned.length);
+        if (planned.length > 0 && !drill) onPlanned?.(planned.length);
       })
       .catch((error: unknown) => {
         if (!live) return;
@@ -397,6 +416,7 @@ export function QuizFrame({
       right: current.right + (correct ? 1 : 0),
       wrong: current.wrong + (correct ? 0 : 1),
     }));
+    setResults((current) => [...current, { question, correct, given, elapsedMs }]);
     },
     [adaptive, inputMethod, question, user.uid, verdict],
   );
@@ -523,6 +543,7 @@ export function QuizFrame({
         right: current.right - (target.correct ? 1 : 0),
         wrong: current.wrong - (target.correct ? 0 : 1),
       }));
+      setResults((current) => current.slice(0, at));
       setPreviousAnswer(null);
       setIndex(at);
       setVerdict(null);
@@ -552,12 +573,21 @@ export function QuizFrame({
     reported.current = true;
     // The one cue allowed to be pleased with itself, once a round.
     playCue('finish', { enabled: soundsOn, silent });
+    if (drillRef.current) return;
     onFinished?.({
       offered: queue.length,
       answered: tally.right + tally.wrong,
       right: tally.right,
     });
   }, [index, onFinished, queue.length, silent, soundsOn, status, tally]);
+
+  // When every memory is next offered, for the recap's "coming up". Live, so the
+  // round's own writes are in it by the time it is read.
+  const finished = status === 'ready' && index >= queue.length;
+  const dues = useMemo(
+    () => (finished ? duesFrom(entries, backlog?.hidden) : []),
+    [backlog, entries, finished],
+  );
 
   /*
    * The way out, after twenty seconds of being stuck.
@@ -611,36 +641,32 @@ export function QuizFrame({
   }
 
   if (!question || !definition) {
-    const again = () => setRound((n) => n + 1);
-
-    if (renderFinished) {
-      return (
-        <>
-          {renderFinished({
-            offered: queue.length,
-            right: tally.right,
-            wrong: tally.wrong,
-            again,
-          })}
-        </>
-      );
-    }
+    const start = (drill: readonly PlannedQuestion[] | null) => {
+      drillRef.current = drill;
+      setRound((n) => n + 1);
+    };
+    const drilled = drillRef.current !== null;
 
     return (
-      <section className="card">
-        <h1 className="card__title">Round finished</h1>
-        <p className="card__body">
-          {tally.right} right, {tally.wrong} missed, out of {queue.length}.
-        </p>
-        <button type="button" className="button button--primary button--block" onClick={again}>
-          Another round
-        </button>
-      </section>
+      <RoundRecap
+        results={results}
+        dues={dues}
+        history={knownHistory(user.uid)}
+        drilled={drilled}
+        note={
+          drilled
+            ? null
+            : renderNote?.({ offered: queue.length, right: tally.right, wrong: tally.wrong })
+        }
+        onAgain={() => start(null)}
+        onDrill={() => start(results.filter((r) => !r.correct).map((r) => r.question))}
+      />
     );
   }
 
   return (
     <section className="card quiz">
+      <RoundRail results={results.map((r) => r.correct)} total={queue.length} />
       <div className="card__header">
         <span className="pill">
           {index + 1} / {queue.length}

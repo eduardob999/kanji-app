@@ -1,4 +1,12 @@
-import { ECO_APPS, type EcoLink, type EcoSummary, type EcoSummaryExtras } from '../eco/contract';
+import {
+  ECO_APPS,
+  type EcoLink,
+  type EcoSummary,
+  type EcoSummaryExtras,
+  type EcoSummaryInsight,
+} from '../eco/contract';
+import { buildInsight } from './ecoInsight';
+import type { AnswerRecord } from './studyStats';
 import { shortDate, type BacklogEntry } from './backlog';
 import { BASE_NEW } from './pacing';
 import { streaksFrom } from './progress';
@@ -21,6 +29,8 @@ export interface EcoItem {
   last: number;
   /** Reps so far; 1 means it was met for the first time on `last`. */
   reps: number;
+  /** Times it was missed, when stored. */
+  lapses?: number;
   /** The full record, when the storage layer knew its document; feeds the buffer. */
   entry?: BacklogEntry;
 }
@@ -34,6 +44,8 @@ export interface EcoSummaryInput {
    * is a lower bound.
    */
   log: readonly number[];
+  /** The review log if this session has already loaded it. Never read for this. */
+  history?: readonly AnswerRecord[] | null;
   /** New memories a round may introduce (the learner's appetite). */
   newPerDay?: number;
   appVersion: string;
@@ -62,7 +74,7 @@ const link = (label: string, hash: string): EcoLink => ({
   href: `${ECO_APPS.kanjiba.base}?from=nexo#/${hash}`,
 });
 
-export function buildEcoSummary(input: EcoSummaryInput, now: Date): EcoSummary & EcoSummaryExtras {
+export function buildEcoSummary(input: EcoSummaryInput, now: Date): EcoSummary & EcoSummaryExtras & EcoSummaryInsight {
   const t = now.getTime();
   const today = dayKey(now);
 
@@ -133,6 +145,7 @@ export function buildEcoSummary(input: EcoSummaryInput, now: Date): EcoSummary &
       link('Browse', 'browse'),
     ],
     ...extras,
+    ...buildInsight(input.items, input.history ?? null, t),
   };
 }
 

@@ -35,7 +35,9 @@ import { homedir } from 'node:os';
 import { chromium } from 'playwright-core';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = resolve(ROOT, '.ui');
+/** `UI_OUT` and `UI_ONLY` (a viewport name, comma separated) let parts run side by side. */
+const OUT = resolve(ROOT, process.env.UI_OUT ?? '.ui');
+const ONLY = process.env.UI_ONLY?.split(',');
 const BASE = process.env.UI_BASE ?? 'http://localhost:5173';
 
 /** Playwright's own cached build; nothing extra to download. */
@@ -91,7 +93,7 @@ const VIEWPORTS = [
 ];
 
 const SCREENS = [
-  'practice', 'summary', 'sync', 'practice-silent', 'reading', 'writing', 'fill', 'audio',
+  'practice', 'summary', 'summary-rough', 'summary-clean', 'sync', 'practice-silent', 'reading', 'writing', 'fill', 'audio',
   'browse', 'progress', 'scheduler', 'input', 'sound', 'account', 'suggest', 'about', 'signin',
   'handwriting', 'choice', 'strokes',
   /*
@@ -748,7 +750,6 @@ const MUST_FIT = new Set([
   'practice-ahead',
   'practice-backlog',
   'practice-plandone',
-  'summary',
   'reading',
   'writing',
   'fill',
@@ -762,6 +763,12 @@ const MUST_FIT = new Set([
   'signin',
   'sync',
 ]);
+
+/**
+ * The recap: a report with a list of misses in it, so it scrolls, but the way on
+ * to the next round must be in reach from the first frame however long it is.
+ */
+const MUST_SHOW_ACTION = new Set([...MUST_FIT, 'summary', 'summary-rough', 'summary-clean']);
 
 /** Runs inside the page: everything that needs layout to have happened. */
 function inspect(minTap, minFont) {
@@ -1092,7 +1099,7 @@ await checkJapaneseFont(browser);
 let problems = 0;
 const summary = [];
 
-for (const viewport of VIEWPORTS) {
+for (const viewport of VIEWPORTS.filter((v) => !ONLY || ONLY.includes(v.name))) {
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
     deviceScaleFactor: 2,
@@ -1239,7 +1246,7 @@ for (const viewport of VIEWPORTS) {
       if (below > 1) issues.push(`${below}px below the fold on a screen that should fit`);
     }
 
-    if (MUST_FIT.has(screen) && !state?.name?.startsWith('keyboard') && result.action) {
+    if (MUST_SHOW_ACTION.has(screen) && !state?.name?.startsWith('keyboard') && result.action) {
       const past = result.action.bottom - result.action.fold;
       if (past > 1) {
         issues.push(`"${result.action.label}" is ${past}px below the fold — the action itself`);

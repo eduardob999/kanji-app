@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
+import { browseTarget } from '../domain/navigation';
 import { useDeck } from '../hooks/useDeck';
 import { useReviewStates } from '../hooks/useReviewStates';
 import { describeDue, nextDue } from '../domain/schedulePreview';
@@ -41,9 +42,11 @@ function matches(item: StudyItem, needle: string): boolean {
 
 export function BrowsePanel({ user }: { user: User }) {
   const { lookup } = useReviewStates(user);
-  const [type, setType] = useState<DeckType>('kanji');
-  const [level, setLevel] = useState<(typeof LEVELS)[number]>('5');
-  const [query, setQuery] = useState('');
+  // A link from the recap or from Nexo names one entry to open on.
+  const [target] = useState(() => browseTarget(window.location.hash));
+  const [type, setType] = useState<DeckType>(target?.type ?? 'kanji');
+  const [level, setLevel] = useState<(typeof LEVELS)[number]>(target?.level ?? '5');
+  const [query, setQuery] = useState(target?.q ?? '');
 
   const { value: deck, loading, error } = useDeck(type, level);
 

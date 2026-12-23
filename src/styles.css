@@ -1964,8 +1964,9 @@ code {
  */
 .tally {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 28px;
+  gap: 8px 28px;
   margin: 8px 0 20px;
 }
 
@@ -2145,29 +2146,6 @@ code {
 
 /* Progress ---------------------------------------------------------------- */
 
-/*
- * The activity strip: one cell per day for eight weeks, wrapping. Deliberately
- * two-state rather than shaded by volume — a day of ten reviews and a day of
- * two hundred are both days you turned up, and shading by volume rewards
- * binges over habit.
- */
-.strip {
-  display: grid;
-  grid-template-columns: repeat(28, 1fr);
-  gap: 3px;
-  margin: 4px 0 2px;
-}
-
-.strip__day {
-  aspect-ratio: 1;
-  border-radius: 2px;
-  background: var(--bg-inset);
-}
-
-.strip__day--active {
-  background: var(--accent);
-}
-
 .levels {
   list-style: none;
   margin: 12px 0 16px;
@@ -2180,10 +2158,11 @@ code {
   display: grid;
   /*
    * The bar is the point of the row, so it gets what is left after the two
-   * labels — which are sized in `ch` so they fit their longest actual content
-   * ("N1 (a)", "100%") rather than a guess in ems.
+   * labels, each wide enough for its longest actual content: "N1 (a)", and
+   * "100% seen" on one line. The figure was 5ch, which fits "100%" and let
+   * "64% seen" run out to the card's edge.
    */
-  grid-template-columns: 6ch 1fr 5ch;
+  grid-template-columns: 6ch minmax(0, 1fr) 4.6rem;
   align-items: center;
   gap: 10px;
 }
@@ -2332,11 +2311,6 @@ code {
 }
 
 /* Progress: the two-number figure ----------------------------------------- */
-
-/* Superseded by the `ch`-based columns above; kept out of the way. */
-.levels__row {
-  grid-template-columns: 6ch 1fr 5ch;
-}
 
 .levels__figure {
   display: grid;
@@ -3261,7 +3235,6 @@ code {
 .summary > *:nth-child(2) { animation-delay: 60ms; }
 .summary > *:nth-child(3) { animation-delay: 120ms; }
 .summary > *:nth-child(4) { animation-delay: 180ms; }
-.summary > *:nth-child(5) { animation-delay: 240ms; }
 
 /*
  * Reduced motion: the global block above zeroes every duration, which lands
@@ -3276,9 +3249,200 @@ code {
   .verdict--hit,
   .quiz__dock,
   .meter__fill,
-  .summary > * {
+  .summary > *,
+  .lazy-wait {
     animation: none !important;
   }
+}
+
+/* The round's rail --------------------------------------------------------- */
+
+.quiz {
+  position: relative;
+}
+
+/*
+ * Out of the flow, along the card's top edge: the prompt is fitted to whatever
+ * height is left, and this must not be a claim on it.
+ */
+.rail {
+  position: absolute;
+  top: 3px;
+  inset-inline: var(--radius);
+  height: 5px;
+  display: flex;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.rail__step {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  transition: background-color 160ms ease-out;
+}
+
+.rail__step--right {
+  background: var(--ok);
+}
+
+.rail__step--missed {
+  height: 5px;
+  background: var(--error);
+}
+
+/* The end of a round ------------------------------------------------------- */
+
+.recap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.recap > * {
+  margin-block: 0;
+}
+
+.recap__tally {
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.recap__subtitle {
+  margin-top: 0;
+}
+
+.recap__misses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap__miss {
+  border-top: 1px solid var(--border);
+}
+
+.recap__miss summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 6px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.recap__miss summary::-webkit-details-marker {
+  display: none;
+}
+
+.recap__miss summary:focus-visible,
+.recap__browse:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.recap__surface {
+  flex: none;
+  min-width: 3.2em;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+/* One line each while folded; opening the row shows all of it. */
+.recap__miss:not([open]) .recap__line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recap__chevron {
+  flex: none;
+  color: var(--accent-soft);
+  font-size: 1.2rem;
+  transition: transform 140ms ease-out;
+}
+
+.recap__miss[open] .recap__chevron {
+  transform: rotate(90deg);
+}
+
+.recap__more {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.recap__browse {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.recap__coming {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.recap__coming > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.recap__coming dt {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.recap__coming dd {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Pinned above the tab bar, so the next round is one tap away however long the
+ * list of misses is.
+ */
+.recap__actions {
+  position: sticky;
+  bottom: var(--tabbar-clearance);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 12px 2px;
+  background: var(--bg-elevated);
+}
+
+.recap__actions .button {
+  flex: 1 1 8rem;
+  min-height: 52px;
+  padding-inline: 8px;
+  font-size: 0.95rem;
+}
+
+.recap__actions .recap__next {
+  flex-basis: 100%;
+}
+
+/* A screen whose code is still arriving: say so only if it takes a while. */
+@keyframes lazy-wait {
+  from { visibility: hidden; }
+}
+
+.lazy-wait {
+  animation: lazy-wait 250ms step-end both;
 }
 
 /* Send a word list ---------------------------------------------------------- */

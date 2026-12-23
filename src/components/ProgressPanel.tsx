@@ -8,14 +8,14 @@ import { DEFAULT_MAX_SLIPPING } from '../domain/sessionPlanner';
 import { REVIEW_MODES, deckTypeForReviewMode, reviewModeLabel, type ReviewMode } from '../domain/modes';
 import {
   BANDS,
-  activityStrip,
   bandLabel,
   streaksFrom,
   summarise,
-  type Streaks,
 } from '../domain/progress';
+import { dailyCounts, duesFrom, forecastFrom, localBounds, type AnswerRecord } from '../domain/studyStats';
 import { useReviewStates } from '../hooks/useReviewStates';
 import { BacklogSection } from './BacklogSection';
+import { DueForecast, FirstTryAccuracy, StudyHeatmap } from './ProgressCharts';
 import { loadReviewHistory } from '../storage/reviewLog';
 import { describeFailure } from '../domain/failure';
 
@@ -43,7 +43,9 @@ export function ProgressPanel({ user }: { user: User }) {
 
   const [mode, setMode] = useState<ReviewMode>('vocab-reading');
   const [decks, setDecks] = useState<Record<string, Deck<StudyItem>[]>>({});
-  const [streaks, setStreaks] = useState<Streaks | null>(null);
+  const [history, setHistory] = useState<readonly AnswerRecord[] | null>(null);
+  /** One clock for the screen, so its charts cannot disagree about today. */
+  const [now] = useState(() => new Date());
   const [error, setError] = useState<string | null>(null);
 
   const type = deckTypeForReviewMode(mode);
@@ -68,10 +70,10 @@ export function ProgressPanel({ user }: { user: User }) {
     let live = true;
 
     loadReviewHistory(user.uid).then(
-      (history) => live && setStreaks(streaksFrom(history.map((r) => r.at), new Date())),
+      (loaded) => live && setHistory(loaded),
       (caught: unknown) => {
         console.error('[progress] Could not read the review log.', caught);
-        if (live) setStreaks(streaksFrom([], new Date()));
+        if (live) setHistory([]);
       },
     );
 
@@ -79,6 +81,17 @@ export function ProgressPanel({ user }: { user: User }) {
       live = false;
     };
   }, [user.uid]);
+
+  const streaks = useMemo(
+    () => (history ? streaksFrom(history.map((r) => r.at), now) : null),
+    [history, now],
+  );
+  const daily = useMemo(() => dailyCounts(history ?? []), [history]);
+  // Every skill together, and after the buffer: what each day will really ask.
+  const forecast = useMemo(
+    () => forecastFrom(duesFrom(entries, backlog?.hidden), now.getTime(), localBounds(now)),
+    [backlog, entries, now],
+  );
 
   const loaded = decks[type];
 
@@ -182,11 +195,15 @@ export function ProgressPanel({ user }: { user: User }) {
           <div className="tally">
             <div className="tally__figure">
               <span className="tally__number">{streaks.current}</span>
-              <span className="tally__label">day streak</span>
+              <span className="tally__label">streak</span>
             </div>
             <div className="tally__figure tally__figure--muted">
               <span className="tally__number">{streaks.today}</span>
               <span className="tally__label">today</span>
+            </div>
+            <div className="tally__figure tally__figure--muted">
+              <span className="tally__number">{streaks.longest}</span>
+              <span className="tally__label">longest</span>
             </div>
             <div className="tally__figure tally__figure--muted">
               <span className="tally__number">{streaks.totalReviews.toLocaleString()}</span>
@@ -194,15 +211,25 @@ export function ProgressPanel({ user }: { user: User }) {
             </div>
           </div>
 
-          <div className="strip" aria-hidden="true">
-            {activityStrip(streaks, new Date()).map(({ day, active }) => (
-              <span key={day} className={`strip__day${active ? ' strip__day--active' : ''}`} />
-            ))}
-          </div>
-          <p className="card__hint">
-            The last eight weeks. Longest run so far: {streaks.longest}{' '}
-            {streaks.longest === 1 ? 'day' : 'days'}.
-          </p>
+          <StudyHeatmap days={daily} now={now} />
+
+          {/*
+            An imported account has a schedule and no log. Two charts of nothing
+            would sit between it and the bars it came to see.
+          */}
+          {streaks.totalReviews > 0 && history ? (
+            <>
+              <h2 className="card__subtitle">Right first time</h2>
+              <FirstTryAccuracy records={history} now={now} />
+            </>
+          ) : null}
+        </>
+      )}
+
+      {statesLoading ? null : (
+        <>
+          <h2 className="card__subtitle">Coming up</h2>
+          <DueForecast forecast={forecast} now={now} />
         </>
       )}
 
@@ -236,7 +263,7 @@ export function ProgressPanel({ user }: { user: User }) {
           <p className="card__body">
             <strong>{PERCENT.format(progress.seen)} started</strong>,{' '}
             <strong>{PERCENT.format(progress.score)} held</strong>, of{' '}
-            {progress.total.toLocaleString()}. {progress.due} due now.
+            {progress.total.toLocaleString()}. {progress.due.toLocaleString()} due now.
           </p>
 
           <ul className="levels">

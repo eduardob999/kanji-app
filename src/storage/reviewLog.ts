@@ -14,6 +14,8 @@ import type { InputMethod } from '../domain/inputMethod';
 import type { QuizMode, ReviewMode } from '../domain/modes';
 import type { PracticeResult } from '../domain/review';
 import type { ReviewRecord } from '../domain/optimiser';
+import type { AnswerRecord } from '../domain/studyStats';
+import { rememberAnswer, rememberHistory } from './historyMemo';
 import { dayKey } from '../domain/days';
 import { isPreview, previewHistory } from '../preview/fixtures';
 
@@ -94,6 +96,13 @@ export interface ReviewEvent {
  */
 export async function appendReview(uid: string, event: ReviewEvent): Promise<void> {
   const at = event.at ?? new Date();
+  rememberAnswer(uid, {
+    itemId: event.itemId,
+    at: at.getTime(),
+    result: event.result,
+    mode: event.mode,
+    quiz: event.quiz,
+  });
 
   const entry: LoggedReview = {
     t: at.getTime(),
@@ -121,6 +130,9 @@ function isLoggedReview(value: unknown): value is LoggedReview {
   const v = value as Record<string, unknown>;
   return typeof v['t'] === 'number' && typeof v['i'] === 'string' && typeof v['g'] === 'string';
 }
+
+/** What the optimiser needs, plus how the answer was asked for. */
+export type LogRecord = ReviewRecord & AnswerRecord;
 
 export interface HistoryOptions {
   /** How far back to read. Defaults to two years, which is all of it so far. */
@@ -173,12 +185,16 @@ async function withTimeout<T>(work: Promise<T>, ms: number, fallback: T, what: s
 export async function loadReviewHistory(
   uid: string,
   options: HistoryOptions = {},
-): Promise<ReviewRecord[]> {
+): Promise<LogRecord[]> {
   // The preview harness has no Firestore and this read simply times out there,
   // which left the streak and the activity strip permanently empty — the two
   // things on Progress that only exist once there is a history to draw.
   // `import.meta.env.DEV` is compile-time, so none of this ships.
-  if (import.meta.env.DEV && isPreview()) return previewHistory();
+  if (import.meta.env.DEV && isPreview()) {
+    const history = previewHistory();
+    if (!options.mode) rememberHistory(uid, history);
+    return history;
+  }
 
   const sinceDays = options.sinceDays ?? 730;
   const from = new Date(Date.now() - sinceDays * 86_400_000);
@@ -193,7 +209,7 @@ export async function loadReviewHistory(
 
   if (snapshot === null) return [];
 
-  const records: ReviewRecord[] = [];
+  const records: LogRecord[] = [];
 
   for (const day of snapshot.docs) {
     const entries = (day.data() as DocumentData)['entries'];
@@ -208,11 +224,15 @@ export async function loadReviewHistory(
         at: entry.t,
         result: entry.g,
         elapsedDays: typeof entry.e === 'number' ? entry.e : 0,
+        ...(entry.m ? { mode: entry.m } : {}),
+        ...(entry.q ? { quiz: entry.q } : {}),
       });
     }
   }
 
   records.sort((a, b) => a.at - b.at);
+  // The whole log only: a caller's slice of it would read as a short history.
+  if (!options.mode && options.sinceDays === undefined) rememberHistory(uid, records);
   return records;
 }
 

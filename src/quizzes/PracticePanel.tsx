@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import type { QuizMode } from '../domain/modes';
 import { buildPracticeQueue } from '../domain/practiceQueue';
@@ -20,7 +20,6 @@ import { finishSession, settleAbandonedSession, startSession } from '../storage/
 import { useJapaneseVoice } from '../hooks/useJapaneseVoice';
 import { useReviewStates } from '../hooks/useReviewStates';
 import { useUserProfile } from '../hooks/useUserProfile';
-import { LegacyImport } from '../components/LegacyImport';
 import { QuizFrame } from './QuizFrame';
 import { loadQuizSource } from './source';
 
@@ -50,6 +49,11 @@ import { loadQuizSource } from './source';
  * question types are in play mid-round is a different sitting and would have to
  * reset the tally.
  */
+
+// Not needed to start a round, and gone for good once the import is done.
+const LegacyImport = lazy(() =>
+  import('../components/LegacyImport').then((m) => ({ default: m.LegacyImport })),
+);
 
 const WITH_VOICE: readonly QuizMode[] = ['vocab-reading', 'kanji-writing', 'fill-in', 'audio'];
 const WITHOUT_VOICE: readonly QuizMode[] = ['vocab-reading', 'kanji-writing', 'fill-in'];
@@ -296,24 +300,11 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
     // screen opened and should not flicker as writes land.
   }, [attempt, checking, statesReady, started, modes, speaking, user.uid]);
 
-  const renderFinished = ({
-    offered,
-    right,
-    wrong,
-    again,
-  }: {
-    offered: number;
-    right: number;
-    wrong: number;
-    again: () => void;
-  }) => (
-    <SessionSummary
-      offered={offered}
+  const renderNote = (outcome: { offered: number; right: number; wrong: number }) => (
+    <RationNote
+      {...outcome}
       askedFor={askedFor.current}
-      right={right}
-      wrong={wrong}
       {...(appetite === undefined ? {} : { appetite })}
-      onAgain={again}
     />
   );
 
@@ -325,7 +316,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
         buildQueue={buildQueue}
         onPlanned={onPlanned}
         onFinished={onFinished}
-        renderFinished={renderFinished}
+        renderNote={renderNote}
         silent={silent}
         emptyTitle="Nothing to ask"
         emptyBody="The word lists arrived with no questions in them, which should not happen. Try again once you are back online."
@@ -484,7 +475,11 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
             which is what a new account sees and nobody else ever would. An
             offer goes under the action it is an alternative to.
           */}
-          {profile ? <LegacyImport user={user} /> : null}
+          {profile ? (
+            <Suspense fallback={null}>
+              <LegacyImport user={user} />
+            </Suspense>
+          ) : null}
 
           {!silent && !voice ? (
             <p className="card__hint">
@@ -502,82 +497,47 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
  *
  * Its own component, and exported, for two reasons: the ration moved, or held,
  * or eased, as a direct result of how this round went, and an adaptive number
- * nobody is told about is indistinguishable from a fixed one; and reaching this
- * screen through the quiz means answering every question in the round, which is
- * not something the preview harness can do. Rendering it directly is the only
- * way it gets looked at.
+ * nobody is told about is indistinguishable from a fixed one; and the preview
+ * harness renders the recap directly, since reaching it through the quiz means
+ * answering every question in the round.
  */
-export function SessionSummary({
+export function RationNote({
   offered,
   askedFor,
   right,
   wrong,
   appetite,
-  onAgain,
 }: {
-  /** Questions in the round, practice included. The number shown. */
+  /** Questions in the round, practice included. */
   offered: number;
   /**
    * How many of them the schedule asked for. The number the ration is judged
-   * against, and never the one on screen: doing extra practice must not be
-   * able to look like an abandoned session. Defaults to the whole round for a
-   * caller that has no separate figure.
+   * against: doing extra practice must not be able to look like an abandoned
+   * session. Defaults to the whole round for a caller that has no separate
+   * figure.
    */
   askedFor?: number;
   right: number;
   wrong: number;
   appetite?: number;
-  onAgain: () => void;
 }) {
-  const answered = right + wrong;
   const was = appetite ?? BASE_NEW;
   const now = nextAppetite(appetite, {
     finished: true,
     offered: askedFor ?? offered,
-    answered,
+    answered: right + wrong,
     right,
   });
 
   return (
-    // `summary` is what the stagger in styles.css hangs off: this is the one
-    // screen that is purely a result, and a result that assembles itself is
-    // read rather than skipped.
-    <section className="card summary">
-      <h1 className="card__title">Round done</h1>
-
-      <div className="tally">
-        <div className="tally__figure">
-          <span className="tally__number">{right}</span>
-          <span className="tally__label">right</span>
-        </div>
-        <div className="tally__figure tally__figure--muted">
-          <span className="tally__number">{wrong}</span>
-          <span className="tally__label">missed</span>
-        </div>
-        <div className="tally__figure tally__figure--muted">
-          <span className="tally__number">{offered}</span>
-          <span className="tally__label">asked</span>
-        </div>
-      </div>
-
-      <p className="card__body">
-        {now > was
-          ? `That went well, so the next round introduces ${now} new items instead of ${was}.`
-          : now < was
-            ? `The next round eases back to ${now} new items, to let what you have settle.`
-            : now >= MAX_APPETITE
-              ? `Holding at ${now} new items a round, which is as much as this will offer.`
-              : `Holding at ${now} new items a round.`}
-      </p>
-
-      <button type="button" className="button button--primary button--block" onClick={onAgain}>
-        Another round
-      </button>
-
-      <p className="card__hint">
-        Anything still due comes back in the next one. When there is nothing left that is due, a
-        round is practice on words you have already met, and those answers count too.
-      </p>
-    </section>
+    <p className="card__hint">
+      {now > was
+        ? `That went well, so the next round introduces ${now} new items instead of ${was}.`
+        : now < was
+          ? `The next round eases back to ${now} new items, to let what you have settle.`
+          : now >= MAX_APPETITE
+            ? `Holding at ${now} new items a round, which is as much as this will offer.`
+            : `Holding at ${now} new items a round.`}
+    </p>
   );
 }

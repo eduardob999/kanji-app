@@ -19,7 +19,7 @@ import {
   type BufferSetting,
 } from '../domain/backlog';
 import { planFor, type EcoAppPlan, type EcoStudyPlan } from '../eco/contract';
-import { isPreview, previewBacklog, previewLookup, previewPlan } from '../preview/fixtures';
+import { isPreview, previewBacklog, previewEntries, previewLookup, previewPlan } from '../preview/fixtures';
 import { describeFailure } from '../domain/failure';
 
 export interface ReviewStates {
@@ -160,7 +160,7 @@ export function useReviewStates(user: User): ReviewStates {
     [previewing, snapshot],
   );
 
-  const entries = useMemo(() => (previewing ? [] : backlogEntries(snapshot)), [previewing, snapshot]);
+  const entries = useMemo(() => (previewing ? previewEntries() : backlogEntries(snapshot)), [previewing, snapshot]);
 
   const plan = useMemo(
     () => (previewing ? previewPlan() : planFor(studyPlan, 'kanjiba', Date.now())),
