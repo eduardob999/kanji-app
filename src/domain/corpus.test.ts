@@ -37,6 +37,10 @@ describe('the corpus', () => {
     expect(common / tiers.length).toBeGreaterThan(0.9);
   });
 
+  it('has a meaning for every item, and none a spreadsheet destroyed', () => {
+    expect(all.filter((item) => !item.meaning || /#(NAME|REF|N\/A|VALUE)/.test(item.meaning)).map((item) => item.id)).toEqual([]);
+  });
+
   it('holds none of the words data/archaic.csv excludes', () => {
     const listed = readFileSync(resolve(PUBLIC, '../data/archaic.csv'), 'utf8')
       .split('\n')

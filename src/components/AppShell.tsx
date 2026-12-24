@@ -229,7 +229,6 @@ export function AppShell({ user }: AppShellProps) {
         ) : (
           <>
             <header className="section-head">
-              <p className="section-head__eyebrow">Three minutes on the platform</p>
               <h1 className="section-head__title">{node.title}</h1>
             </header>
             {node.blurb ? <p className="menu__lead">{node.blurb}</p> : null}

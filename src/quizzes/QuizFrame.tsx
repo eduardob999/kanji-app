@@ -387,7 +387,8 @@ export function QuizFrame({
       console.error('[firestore] Review log entry did not reach the server.', error);
     });
 
-    if (correct) {
+    // Not before the profile has loaded: the table would hold this one answer, and replace hundreds already learnt from.
+    if (correct && profile) {
       // Only correct answers. How long someone stared at a word they did not
       // know is a fact about patience, not fluency.
       void saveFluency(
@@ -438,7 +439,7 @@ export function QuizFrame({
     }));
     setResults((current) => [...current, { question, correct, given, elapsedMs }]);
     },
-    [adaptive, inputMethod, question, user.uid, verdict],
+    [adaptive, inputMethod, profile, question, user.uid, verdict],
   );
 
   const submit = useCallback(

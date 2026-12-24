@@ -367,6 +367,15 @@ function markUnanswerablePrompts(items) {
 }
 
 /**
+ * Meanings written by hand, from data/meanings.csv, for words whose meaning in
+ * Vocab.csv is empty or was destroyed by a spreadsheet ("-month" became
+ * "#NAME?"). A list for the same reason as the archaic one below.
+ */
+const betterMeanings = new Map(
+  readCsv('meanings.csv').map((row) => [`${row.Word}|${row.Reading}`, row.Meaning]),
+);
+
+/**
  * Words kept out of the decks because they are archaic, from data/archaic.csv.
  *
  * A list rather than a deleted row: Vocab.csv stays the carried-over source, and
@@ -425,7 +434,7 @@ function buildVocab(frequency) {
     .map((row) => ({
       word: row.Kanji,
       reading: row.Reading,
-      meaning: row.Meaning,
+      meaning: betterMeanings.get(`${row.Kanji}|${row.Reading}`) ?? row.Meaning,
       level: row.Level,
     }));
 

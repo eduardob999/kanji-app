@@ -23,8 +23,7 @@ body { font-family: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Rob
 .topbar__status { border: 0; padding: 4px 0; background: none; font-size: 0.875rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .topbar__status::first-letter { text-transform: uppercase; }
 
-:is(.section-head__eyebrow, .card__subtitle, .credit__what, .pill--slipping) { letter-spacing: 0; text-transform: none; }
-.section-head__eyebrow { font-size: 0.875rem; font-weight: 600; }
+:is(.card__subtitle, .credit__what, .pill--slipping) { letter-spacing: 0; text-transform: none; }
 .card__subtitle { font-size: 1rem; font-weight: 700; color: var(--text); }
 
 .card { border-color: transparent; }
@@ -134,3 +133,6 @@ body { font-family: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Rob
 [data-inside] { --tabbar-clearance: env(safe-area-inset-bottom); }
 [data-inside] :is(.topbar, .crumbs, .tabbar) { display: none; }
 [data-inside] .screen { padding-left: 16px; padding-right: 16px; }
+
+/* A menu's own line sits on the picture, so it takes the text colour. */
+.menu__lead { color: var(--text); }
