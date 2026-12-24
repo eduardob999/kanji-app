@@ -156,6 +156,7 @@ is done the deploy job logs a 404 and publishes nothing, but CI stays green.
 | `npm run icons` | Regenerate the icons in `public/icons`. |
 | `npm run sentences` | Rebuild the Tatoeba example-sentence packs. |
 | `npm run strokes` | Rebuild the handwriting reference patterns. |
+| `npm run lookalikes` | Rebuild the look-alike list. Needs `data/kanjivg.xml.gz`, which `npm run strokes` downloads. |
 | `npm run migrate` | Rebuild the seed file from the old CLI's `scores.txt`. |
 
 ## Project layout

@@ -124,6 +124,19 @@ obeys `eco/plan` and shows a calm "Today's plan done" with a way to keep going;
 Progress has a Backlog section with Undo. The Nexo summary carries the
 contract's v1.1 fields (CONTRACT section 10).
 
+**Sticking points (2026-12-24).** Each row on Progress opens a study sheet: the
+item, what it gets mixed up with side by side, its parts, words and sentences,
+and a memory note. "Fix these" drills up to eight of them, each with one thing it
+is mixed up with, and brings a miss back three questions later, twice at most.
+`src/domain/confusions.ts` finds the mix-ups, `src/domain/lookalikes.ts` says
+where two kanji differ, `src/domain/fixDrill.ts` builds the round. It is extra
+practice like the drill of the misses: same calls, no say in the ration, and
+parked items are never asked. Notes are one document,
+`settings/kanjibaNotes`, one read when it is opened. The review log does not
+hold the text of an answer, so the wrong answers behind "You answered this" are
+kept in localStorage on the device that saw them (`src/storage/wrongAnswers.ts`)
+and start from that day. `public/lookalikes/kanji.json` is precached, 126 kB.
+
 ## Next
 
 - **Kana-only words.** 1,196 words from the JLPT list the deck came from are

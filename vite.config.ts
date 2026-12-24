@@ -32,7 +32,7 @@ const SHELL_ASSETS = [
  * by `npm run decks` / `npm run sentences` and are not fingerprinted, so they
  * are listed by reading the directory at build time rather than hardcoded.
  */
-const DATA_DIRS = ['decks', 'sentences'];
+const DATA_DIRS = ['decks', 'sentences', 'lookalikes'];
 
 function listDataAssets(root: string): string[] {
   return DATA_DIRS.flatMap((dir) => {

@@ -16,6 +16,20 @@ export interface RoundResult {
   elapsedMs: number;
 }
 
+/**
+ * The misses, one line per question however often it came back.
+ *
+ * The latest answer stands for the rest. A question missed and then answered
+ * right in the same round is still one to look at.
+ */
+export function missedOnce(results: readonly RoundResult[]): RoundResult[] {
+  const latest = new Map<string, RoundResult>();
+  for (const result of results) {
+    if (!result.correct) latest.set(`${result.question.quiz}:${result.question.item.id}`, result);
+  }
+  return [...latest.values()];
+}
+
 /** A phone put down mid-question is not two hours of thinking. */
 const LONGEST_ANSWER_MS = 120_000;
 
@@ -38,6 +52,7 @@ export function RoundRecap({
   dues,
   history,
   drilled = false,
+  title = drilled ? 'Misses drilled' : 'Round done',
   note,
   onAgain,
   onDrill,
@@ -49,13 +64,14 @@ export function RoundRecap({
   history: readonly AnswerRecord[] | null;
   /** This was a drill of the last round's misses. */
   drilled?: boolean;
+  title?: string;
   note?: ReactNode;
   onAgain: () => void;
   onDrill: () => void;
 }) {
   const next = useNextStep();
   const right = results.filter((r) => r.correct).length;
-  const misses = results.filter((r) => !r.correct);
+  const misses = missedOnce(results);
   const spent = results.reduce((sum, r) => sum + Math.min(r.elapsedMs, LONGEST_ANSWER_MS), 0);
 
   const streak = useMemo(
@@ -72,7 +88,7 @@ export function RoundRecap({
     // screen that is purely a result, and a result that assembles itself is
     // read rather than skipped.
     <section className="card summary recap">
-      <h1 className="card__title">{drilled ? 'Misses drilled' : 'Round done'}</h1>
+      <h1 className="card__title">{title}</h1>
 
       <div className="tally recap__tally">
         <div className="tally__figure">

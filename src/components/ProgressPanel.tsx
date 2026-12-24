@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { loadAllDecks } from '../domain/decks';
-import { isKanjiItem, levelLabel, type Deck, type StudyItem } from '../domain/items';
-import { isSlipping, slipScore } from '../domain/leech';
-import { hashFor } from '../domain/navigation';
+import { isKanjiItem, itemSurface, levelLabel, type Deck, type StudyItem } from '../domain/items';
+import { fixModes, fixable } from '../domain/fixDrill';
+import { stickingPoints, type StickingPoint } from '../domain/leech';
+import { fixHref, hashFor } from '../domain/navigation';
 import { DEFAULT_MAX_SLIPPING } from '../domain/sessionPlanner';
 import { REVIEW_MODES, deckTypeForReviewMode, reviewModeLabel, type ReviewMode } from '../domain/modes';
 import {
@@ -35,6 +36,8 @@ import { describeFailure } from '../domain/failure';
 
 const PERCENT = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
 
+const StickingSheet = lazy(() => import('./StickingSheet').then((m) => ({ default: m.StickingSheet })));
+
 /** Enough to act on. A list of forty is a list nobody reads. */
 const STICKING_SHOWN = 12;
 
@@ -47,6 +50,8 @@ export function ProgressPanel({ user }: { user: User }) {
   /** One clock for the screen, so its charts cannot disagree about today. */
   const [now] = useState(() => new Date());
   const [error, setError] = useState<string | null>(null);
+  /** The sticking point whose study sheet is open. */
+  const [open, setOpen] = useState<StickingPoint | null>(null);
 
   const type = deckTypeForReviewMode(mode);
 
@@ -107,28 +112,16 @@ export function ProgressPanel({ user }: { user: User }) {
    *
    * Worth a section of its own because they are otherwise invisible: they never
    * show up as a falling number, only as a session that feels like it is not
-   * going anywhere. Naming them is what makes them something you can do
-   * something about — write a mnemonic, look at the components, decide it is
-   * not worth the fight this month.
+   * going anywhere. Each one opens a study sheet, and the drill below the list
+   * asks them beside what they get mixed up with.
    */
   const sticking = useMemo(() => {
     if (!loaded) return [];
-
-    const found: { item: StudyItem; lapses: number; reps: number; score: number }[] = [];
-    for (const deck of loaded) {
-      for (const item of deck.items) {
-        const state = lookup(mode, item.id);
-        if (!isSlipping(state)) continue;
-        found.push({
-          item,
-          lapses: state?.lapses ?? 0,
-          reps: state?.totalReps ?? 0,
-          score: slipScore(state),
-        });
-      }
-    }
-
-    return found.sort((a, b) => b.score - a.score);
+    const quiz = fixModes(mode)[0]!;
+    return stickingPoints(
+      loaded.flatMap((deck) => deck.items.map((item) => ({ quiz, item, level: deck.level }))),
+      lookup,
+    );
   }, [loaded, lookup, mode]);
 
   /*
@@ -322,28 +315,54 @@ export function ProgressPanel({ user }: { user: User }) {
               </p>
 
               <ul className="itemlist">
-                {sticking.slice(0, STICKING_SHOWN).map(({ item, lapses, reps }) => (
-                  <li key={item.id} className="itemlist__row">
-                    <span className="itemlist__surface" lang="ja">
-                      {isKanjiItem(item) ? item.kanji : item.word}
-                    </span>
-                    <span className="itemlist__detail">
-                      <span className="itemlist__reading" lang="ja">
-                        {isKanjiItem(item) ? item.readings.join('・') : item.reading}
+                {sticking.slice(0, STICKING_SHOWN).map((point) => (
+                  <li key={point.item.id}>
+                    <button type="button" className="itemlist__row stickrow" onClick={() => setOpen(point)}>
+                      <span className="itemlist__surface" lang="ja">
+                        {itemSurface(point.item)}
                       </span>
-                      <span className="itemlist__meaning">{item.meaning || '—'}</span>
-                    </span>
-                    <span className="itemlist__count">
-                      {lapses}/{reps}
-                    </span>
+                      <span className="itemlist__detail">
+                        <span className="itemlist__reading" lang="ja">
+                          {isKanjiItem(point.item) ? point.item.readings.join('・') : point.item.reading}
+                        </span>
+                        <span className="itemlist__meaning">{point.item.meaning || '—'}</span>
+                      </span>
+                      <span className="itemlist__count">
+                        {point.state.lapses}/{point.state.totalReps}
+                        {point.state.parked ? <span className="stickrow__parked">parked</span> : null}
+                      </span>
+                      <span className="recap__chevron" aria-hidden="true">
+                        ›
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>
 
               <p className="card__hint">
-                Missed out of asked. Nothing is hidden or suspended — these are the JLPT lists, so
-                they are rationed rather than removed.
+                Missed out of asked. Tap one to see what it gets mixed up with.
+                {sticking.some((point) => point.state.parked)
+                  ? ' Parked ones come back with your new words and are not in the drill.'
+                  : ''}
               </p>
+
+              {fixable(sticking).length > 0 ? (
+                <a className="button button--primary button--block" href={fixHref(mode)}>
+                  Fix these
+                </a>
+              ) : null}
+
+              {open ? (
+                <Suspense fallback={null}>
+                  <StickingSheet
+                    key={open.item.id}
+                    user={user}
+                    point={open}
+                    lookup={lookup}
+                    onClose={() => setOpen(null)}
+                  />
+                </Suspense>
+              ) : null}
             </>
           ) : null}
 

@@ -73,7 +73,7 @@ type State =
   | { kind: 'missing' }
   | { kind: 'offline' };
 
-function useStrokes(character: string): State {
+export function useStrokes(character: string): State {
   const [state, setState] = useState<{ for: string; value: State }>({ for: '', value: { kind: 'loading' } });
 
   useEffect(() => {

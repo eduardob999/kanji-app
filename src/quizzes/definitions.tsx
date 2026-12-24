@@ -102,7 +102,7 @@ function VocabReveal({ item }: { item: VocabItem }) {
  * Read from the index at render time rather than captured, for the same reason
  * the sentences are: the index is filled after the definitions are made.
  */
-function ExampleWords({ index, surface }: { index: ExampleIndex; surface: string }) {
+export function ExampleWords({ index, surface }: { index: ExampleIndex; surface: string }) {
   const words = examplesFor(index, surface);
   if (words.length === 0) return null;
 
@@ -138,7 +138,7 @@ function ExampleWords({ index, surface }: { index: ExampleIndex; surface: string
  * marked, and each sentence links to its Tatoeba page, which is both the
  * attribution CC-BY requires and the way to a translation.
  */
-function SentenceExamples({
+export function SentenceExamples({
   item,
   asked,
   sentences,

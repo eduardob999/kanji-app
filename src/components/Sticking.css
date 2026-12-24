@@ -1,0 +1,218 @@
+/* Two items side by side --------------------------------------------------- */
+
+.versus {
+  padding-block: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.quiz__reveal .versus:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* After a miss there are a couple of hundred pixels, so the pair is drawn smaller. */
+.quiz__reveal .versus__face {
+  min-height: 0;
+  font-size: 1.4rem;
+}
+
+.quiz__reveal .versus__face:has(.versus__differs) {
+  padding-block: 8px;
+}
+
+.quiz__reveal .versus__glyph {
+  width: 68px;
+}
+
+.versus__why {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.versus__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.versus__side {
+  min-width: 0;
+}
+
+.versus__side > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.versus__face {
+  display: grid;
+  place-items: center;
+  min-height: 84px;
+  margin-bottom: 6px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  font-size: 1.7rem;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The marked pieces are inline, so the face holds one line of text and not a grid of them. */
+.versus__face:has(.versus__differs) {
+  display: block;
+  padding-block: 24px;
+}
+
+.versus__glyph {
+  display: block;
+  width: min(100%, 104px);
+  aspect-ratio: 1;
+}
+
+.versus__stroke {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Heavier as well as another colour, so the difference is not only a hue. */
+.versus__stroke--differs {
+  stroke: var(--accent);
+  stroke-width: 7.5;
+}
+
+.versus__differs {
+  background: none;
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+}
+
+.versus__reading {
+  color: var(--accent-soft);
+  font-size: 0.95rem;
+}
+
+.versus__meaning,
+.versus__parts {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.versus__parts {
+  margin-top: 4px !important;
+  color: var(--text);
+}
+
+/* The study sheet ---------------------------------------------------------- */
+
+dialog.eco-sheet.sticking {
+  /* Stands on the keyboard where the browser lays the keyboard over the page. */
+  margin-bottom: var(--keyboard-inset);
+  max-block-size: calc(92dvh - var(--keyboard-inset));
+  overflow-y: auto;
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.sticking__body {
+  padding: 0 20px 12px;
+}
+
+/* Close stays in reach however far down the sheet is read. */
+.sticking__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 18px 10px;
+  background: var(--bg-elevated);
+}
+
+.sticking__title {
+  min-width: 0;
+}
+
+.sticking__title > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sticking__surface {
+  font-size: 3rem;
+  line-height: 1.15;
+}
+
+.sticking__reading {
+  color: var(--accent-soft);
+}
+
+.sticking__meaning {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.sticking__record {
+  margin-top: 0;
+}
+
+.sticking__answered {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.sticking__note {
+  margin-block: 16px;
+}
+
+.sticking__note .wordlist__text {
+  min-height: 84px;
+  margin-top: 8px;
+}
+
+.sticking__saverow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.sticking__saverow .card__hint {
+  margin: 0;
+}
+
+.sticking__part {
+  font-size: 1.35rem;
+}
+
+.sticking__sense {
+  flex: 1;
+  min-width: 8rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.sticking__examples {
+  margin-top: 14px;
+}
+
+@media (min-width: 720px) {
+  dialog.eco-sheet.sticking {
+    margin-bottom: auto;
+  }
+}
+
+/* With the keyboard up the field needs the room more than the heading does. */
+[data-keyboard='open'] .sticking__head {
+  position: static;
+}

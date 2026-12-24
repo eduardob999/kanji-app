@@ -1,4 +1,5 @@
 import { isLevel, type DeckType, type Level } from './items';
+import { REVIEW_MODES, type ReviewMode } from './modes';
 
 /**
  * The app's navigation tree.
@@ -27,6 +28,7 @@ export type ScreenId =
   | 'audio'
   | 'browse'
   | 'progress'
+  | 'fix'
   | 'input'
   | 'appearance'
   | 'sound'
@@ -49,6 +51,11 @@ export interface NavNode {
    * none installed.
    */
   needsSpeech?: boolean;
+  /**
+   * Left off the menu. For a screen that is only there some of the time: a drill
+   * of the sticking points is offered by Practice and Progress when there are any.
+   */
+  unlisted?: boolean;
 }
 
 /**
@@ -111,6 +118,13 @@ export const NAV_ROOT: NavNode = {
           blurb: 'Hear it, then write it.',
           screen: 'audio',
           needsSpeech: true,
+        },
+        {
+          id: 'study.fix',
+          title: 'Sticking points',
+          blurb: 'The ones you keep missing, beside what you mix them up with.',
+          screen: 'fix',
+          unlisted: true,
         },
       ],
     },
@@ -234,6 +248,16 @@ export function leavesUnder(node: NavNode): NavNode[] {
  */
 export function hashFor(id: string): string {
   return `#/${id === HOME_NODE_ID ? '' : id}`;
+}
+
+/** The sticking-points drill, for one skill or for all of them. */
+export function fixHref(skill?: ReviewMode): string {
+  return `${hashFor('study.fix')}${skill ? `?skill=${skill}` : ''}`;
+}
+
+export function fixSkill(hash: string): ReviewMode | null {
+  const skill = new URLSearchParams(hash.split('?')[1] ?? '').get('skill');
+  return REVIEW_MODES.find((mode) => mode === skill) ?? null;
 }
 
 /** The node a hash refers to, falling back to home for anything unrecognised. */

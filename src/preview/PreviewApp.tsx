@@ -19,6 +19,7 @@ import { PracticePanel, RationNote } from '../quizzes/PracticePanel';
 import { RoundRecap, type RoundResult } from '../quizzes/RoundRecap';
 import { duesFrom } from '../domain/studyStats';
 import { TabIcon } from '../components/TabIcon';
+import { FixPanel } from '../quizzes/FixPanel';
 import { VocabReadingPanel } from '../quizzes/VocabReadingPanel';
 import { AnswerInput } from '../input/AnswerInput';
 import { AHEAD_SUFFIX, BACKLOG_SUFFIX, EMPTY_SUFFIX, PLANDONE_SUFFIX, previewEntries, previewHistory, previewUser } from './fixtures';
@@ -198,6 +199,7 @@ const SCREENS = {
   reading: ['Vocab reading', () => <VocabReadingPanel user={previewUser} />],
   writing: ['Kanji writing', () => <KanjiWritingPanel user={previewUser} />],
   fill: ['Fill in the blank', () => <FillInPanel user={previewUser} />],
+  fix: ['Sticking points', () => <FixPanel user={previewUser} />],
   audio: ['Listening', () => <AudioPanel user={previewUser} />],
   browse: ['Browse', () => <BrowsePanel user={previewUser} />],
   progress: ['Progress', () => <ProgressPanel user={previewUser} />],

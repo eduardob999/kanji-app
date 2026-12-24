@@ -24,7 +24,7 @@ Run these instead of checking by eye.
 
 ```bash
 npm run dev        # generates src/firebaseConfig.ts and public/decks/ first
-npm test           # vitest: 36 files, 476 tests, about 3 seconds
+npm test           # vitest: 41 files, 512 tests, about 3 seconds
 npm run typecheck  # tsc --noEmit under strict + noUncheckedIndexedAccess
 npm run build      # typecheck, then vite build, then the service worker manifest
 npm run ui         # needs `npm run dev` running in another shell

@@ -93,7 +93,7 @@ const VIEWPORTS = [
 ];
 
 const SCREENS = [
-  'practice', 'summary', 'summary-rough', 'summary-clean', 'sync', 'practice-silent', 'reading', 'writing', 'fill', 'audio',
+  'practice', 'summary', 'summary-rough', 'summary-clean', 'sync', 'practice-silent', 'reading', 'writing', 'fill', 'audio', 'fix',
   'browse', 'progress', 'scheduler', 'input', 'sound', 'account', 'suggest', 'about', 'signin',
   'handwriting', 'choice', 'strokes',
   /*
@@ -463,7 +463,55 @@ const keyboardLongestPrompt = {
   },
 };
 
+/** A sticking point's study sheet, opened from the list on Progress. */
+const stickingSheet = {
+  name: 'sticking-sheet',
+  async reach(page) {
+    await page.click('.segmented__option:has-text("Kanji writing")');
+    await page.click('.stickrow');
+    await page.waitForSelector('.versus', { timeout: 10_000 });
+    await page.waitForTimeout(400);
+  },
+};
+
+/** The note is written inside the sheet, so the keyboard must not cover it there. */
+const stickingNote = {
+  name: 'sticking-note-keyboard',
+  async reach(page, viewport) {
+    await stickingSheet.reach(page);
+    await page.focus('#sticking-note');
+    await page.setViewportSize({
+      width: viewport.width,
+      height: Math.round(viewport.height * (1 - KEYBOARD_FRACTION)),
+    });
+    await page.waitForTimeout(400);
+  },
+  async check(page) {
+    const box = await page.evaluate(() => {
+      const { top, bottom } = document.querySelector('#sticking-note').getBoundingClientRect();
+      return { top, bottom, window: window.innerHeight };
+    });
+    return box.top < 0 || box.bottom > box.window
+      ? [`the note is at ${Math.round(box.top)}..${Math.round(box.bottom)} of ${box.window}`]
+      : [];
+  },
+};
+
 const STATES = {
+  progress: [stickingSheet, stickingNote],
+  fix: [
+    {
+      name: 'miss',
+      async reach(page) {
+        await page.fill('.textinput--answer', 'まちがい');
+        await page.click('.quiz__dock .button--primary');
+        await page.waitForSelector('.quiz__copyprompt', { timeout: 5_000 });
+      },
+    },
+    keyboardResizesContent,
+    keyboardResizesVisual,
+    keyboardAfterMiss,
+  ],
   reading: [
     {
       name: 'verdict',
@@ -753,6 +801,7 @@ const MUST_FIT = new Set([
   'reading',
   'writing',
   'fill',
+  'fix',
   'audio',
   'reading-empty',
   'fill-empty',
@@ -890,7 +939,8 @@ function inspect(minTap, minFont) {
       }
     }
 
-    if (barBox && !bar.contains(el)) {
+    // An open modal is drawn over the bar, not under it.
+    if (barBox && !bar.contains(el) && !el.closest('dialog:modal')) {
       const pinned = getComputedStyle(el).position;
       if (
         (pinned === 'sticky' || pinned === 'fixed') &&

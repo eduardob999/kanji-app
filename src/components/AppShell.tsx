@@ -43,6 +43,7 @@ const WordListPanel = screenChunk(() => import('./WordListPanel').then((m) => m.
 const SchedulerPanel = screenChunk(() => import('./SchedulerPanel').then((m) => m.SchedulerPanel));
 const SoundPanel = screenChunk(() => import('./SoundPanel').then((m) => m.SoundPanel));
 const ProgressPanel = screenChunk(() => import('./ProgressPanel').then((m) => m.ProgressPanel));
+const FixPanel = screenChunk(() => import('../quizzes/FixPanel').then((m) => m.FixPanel));
 const InputMethodPanel = screenChunk(() => import('./InputMethodPanel').then((m) => m.InputMethodPanel));
 
 /**
@@ -139,6 +140,8 @@ export function AppShell({ user }: AppShellProps) {
         return <BrowsePanel user={user} />;
       case 'progress':
         return <ProgressPanel user={user} />;
+      case 'fix':
+        return <FixPanel user={user} />;
       case 'input':
         return <InputMethodPanel user={user} />;
       case 'appearance':
@@ -230,7 +233,7 @@ export function AppShell({ user }: AppShellProps) {
             </header>
             {node.blurb ? <p className="menu__lead">{node.blurb}</p> : null}
             <ul className="menu" data-testid="menu">
-              {(node.children ?? []).map((child: NavNode) => (
+              {(node.children ?? []).filter((child) => !child.unlisted).map((child: NavNode) => (
                 <li key={child.id}>
                   <button
                     type="button"

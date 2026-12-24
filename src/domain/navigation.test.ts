@@ -3,6 +3,8 @@ import {
   HOME_NODE_ID,
   NAV_ROOT,
   browseTarget,
+  fixHref,
+  fixSkill,
   hashFor,
   isLeaf,
   itemHref,
@@ -44,6 +46,7 @@ const EVERY_SCREEN = [
   'audio',
   'browse',
   'progress',
+  'fix',
   'input',
   'scheduler',
   'account',
@@ -127,5 +130,14 @@ describe('a link to one entry in Browse', () => {
   it('ignores a plain hash and a level that does not exist', () => {
     expect(browseTarget('#/browse')).toBeNull();
     expect(browseTarget('#/browse?q=x&level=9')).toBeNull();
+  });
+});
+
+describe('a link to the sticking-points drill', () => {
+  it('opens the drill, for the skill it names or for all of them', () => {
+    expect(nodeFromHash(fixHref('kanji')).id).toBe('study.fix');
+    expect(fixSkill(fixHref('kanji'))).toBe('kanji');
+    expect(fixSkill(fixHref())).toBeNull();
+    expect(fixSkill('#/study.fix?skill=nope')).toBeNull();
   });
 });

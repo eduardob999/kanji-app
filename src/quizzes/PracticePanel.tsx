@@ -2,6 +2,9 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { User } from 'firebase/auth';
 import type { QuizMode } from '../domain/modes';
 import { buildPracticeQueue } from '../domain/practiceQueue';
+import { fixable } from '../domain/fixDrill';
+import { stickingPoints } from '../domain/leech';
+import { fixHref } from '../domain/navigation';
 import { ROUND_SIZE } from '../domain/randomPractice';
 import { countDue, type Candidate, type ReviewLookup } from '../domain/sessionPlanner';
 import {
@@ -69,6 +72,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
 
   const [started, setStarted] = useState(false);
   const [counts, setCounts] = useState<ReturnType<typeof countDue> | null>(null);
+  const [sticking, setSticking] = useState(0);
   const [historyStats, setHistoryStats] = useState<
     { throughput: number; measured: boolean; accuracy: number; doneToday: number } | null
   >(null);
@@ -268,7 +272,9 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
      */
     loadQuizSource(modes, speaking).then(
       ({ candidates }) => {
-        if (live) setCounts(countDue(candidates, lookup, new Date()));
+        if (!live) return;
+        setCounts(countDue(candidates, lookup, new Date()));
+        setSticking(fixable(stickingPoints(candidates, lookup)).length);
       },
       (caught: unknown) => {
         console.error('[decks] Could not load the word lists.', caught);
@@ -307,6 +313,14 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
       {...(appetite === undefined ? {} : { appetite })}
     />
   );
+
+  /** One quiet line, and only when there is something behind it. */
+  const fixLink =
+    sticking > 0 ? (
+      <a className="practice__fix" href={fixHref()}>
+        {sticking.toLocaleString()} {sticking === 1 ? 'keeps slipping. Fix it' : 'keep slipping. Fix a few'}
+      </a>
+    ) : null;
 
   if (started) {
     return (
@@ -377,6 +391,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
           >
             Keep going
           </button>
+          {fixLink}
         </>
       ) : (
         <>
@@ -463,6 +478,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
           >
             Start
           </button>
+          {fixLink}
 
           {/*
             The one-time import, below Start rather than above it.

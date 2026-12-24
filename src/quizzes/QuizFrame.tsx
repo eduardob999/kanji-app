@@ -10,19 +10,22 @@ import { describeInterval } from '../domain/scheduler';
 import { planSession, type Candidate, type PlannedQuestion, type ReviewLookup } from '../domain/sessionPlanner';
 import { levelLabel, type StudyItem } from '../domain/items';
 import { usesSentences, type QuizSource } from './source';
+import { bringBack } from '../domain/fixDrill';
 import { duesFrom } from '../domain/studyStats';
 import { buildChoices } from '../domain/distractors';
 import { playCue } from '../audio/cues';
+import { useItemNotes } from '../hooks/useItemNotes';
 import { useFitToBox } from '../hooks/useFitToBox';
 import { useReviewStates } from '../hooks/useReviewStates';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { AnswerInput } from '../input/AnswerInput';
 import { recordReview, undoReview } from '../storage/reviewState';
 import { appendReview } from '../storage/reviewLog';
+import { forgetAnswer, rememberWrongAnswer } from '../storage/wrongAnswers';
 import { knownHistory } from '../storage/historyMemo';
 import { EMPTY_MODEL, saveFluency, weightsFor } from '../storage/modelState';
 import { RoundRail } from './RoundRail';
-import { RoundRecap, type RoundResult } from './RoundRecap';
+import { RoundRecap, missedOnce, type RoundResult } from './RoundRecap';
 
 /**
  * The shape every quiz has: prompt, answer, verdict, on to the next.
@@ -102,6 +105,12 @@ export interface QuizFrameProps {
    * nothing.
    */
   renderNote?: (outcome: { offered: number; right: number; wrong: number }) => ReactNode;
+  /** Puts a missed question back in a few further on (`bringBack`). */
+  returnMisses?: boolean;
+  /** Shown first in the reveal after a miss. The sticking-points drill compares there. */
+  renderMiss?: (question: PlannedQuestion, given: string) => ReactNode;
+  /** What the recap is headed, when "Round done" is not it. */
+  recapTitle?: string;
 }
 
 interface Verdict {
@@ -133,10 +142,14 @@ export function QuizFrame({
   onPlanned,
   onFinished,
   renderNote,
+  returnMisses = false,
+  renderMiss,
+  recapTitle,
   silent = false,
 }: QuizFrameProps) {
   const { lookup, ready: statesReady, error: reviewError, entries, backlog } = useReviewStates(user);
   const { profile } = useUserProfile(user);
+  const noteFor = useItemNotes(user);
   const inputMethod = profile?.kanjiba.inputMethod ?? DEFAULT_INPUT_METHOD;
   const adaptive = profile?.kanjiba.adaptive ?? EMPTY_MODEL;
   // Absent means on: a game makes a sound when you get something right, and
@@ -174,7 +187,12 @@ export function QuizFrame({
    * question later, with the answer field already focused, could not be taken
    * back; and after a miss the correction step offered no undo at all.
    */
-  const [previousAnswer, setPreviousAnswer] = useState<{ verdict: Verdict; index: number } | null>(null);
+  const [previousAnswer, setPreviousAnswer] = useState<{
+    verdict: Verdict;
+    index: number;
+    /** The queue as it stood, before a miss was put back into it. */
+    queue: PlannedQuestion[];
+  } | null>(null);
 
   /*
    * Reproducing the answer after a miss.
@@ -401,6 +419,8 @@ export function QuizFrame({
         console.error('[firestore] Review did not reach the server.', error);
       });
 
+    if (!correct && given) rememberWrongAnswer(user.uid, question.mode, question.item.id, given);
+
     /*
      * The sound, at the moment the verdict appears rather than after the write.
      *
@@ -491,14 +511,18 @@ export function QuizFrame({
   );
 
   const next = useCallback(() => {
-    setPreviousAnswer(verdict ? { verdict, index } : null);
+    setPreviousAnswer(verdict ? { verdict, index, queue } : null);
+    if (returnMisses && verdict && !verdict.correct) {
+      const { mode, item } = verdict.question;
+      setQueue(bringBack(queue, index, lookupRef.current(mode, item.id)));
+    }
     setVerdict(null);
     setAnswer('');
     resetCorrection();
     setIndex((current) => current + 1);
     askedAt.current = Date.now();
     helped.current = false;
-  }, [index, resetCorrection, verdict]);
+  }, [index, queue, resetCorrection, returnMisses, verdict]);
 
   /**
    * "That was a typo."
@@ -539,6 +563,10 @@ export function QuizFrame({
         console.error('[firestore] Undo did not reach the server.', error);
       });
 
+      if (!target.correct && target.given) {
+        forgetAnswer(user.uid, target.question.mode, target.question.item.id, target.given);
+      }
+
       setTally((current) => ({
         right: current.right - (target.correct ? 1 : 0),
         wrong: current.wrong - (target.correct ? 0 : 1),
@@ -562,7 +590,9 @@ export function QuizFrame({
 
   /** The answer before this question, from the answer field. */
   const undoPrevious = useCallback(() => {
-    if (previousAnswer && !verdict) revert(previousAnswer.verdict, previousAnswer.index);
+    if (!previousAnswer || verdict) return;
+    setQueue(previousAnswer.queue);
+    revert(previousAnswer.verdict, previousAnswer.index);
   }, [previousAnswer, revert, verdict]);
 
   // Reaching the end of the queue, reported once.
@@ -653,13 +683,14 @@ export function QuizFrame({
         dues={dues}
         history={knownHistory(user.uid)}
         drilled={drilled}
+        {...(recapTitle && !drilled ? { title: recapTitle } : {})}
         note={
           drilled
             ? null
             : renderNote?.({ offered: queue.length, right: tally.right, wrong: tally.wrong })
         }
         onAgain={() => start(null)}
-        onDrill={() => start(results.filter((r) => !r.correct).map((r) => r.question))}
+        onDrill={() => start(missedOnce(results).map((r) => r.question))}
       />
     );
   }
@@ -742,6 +773,13 @@ export function QuizFrame({
           ) : null}
 
           <div className="quiz__reveal">
+            {!verdict.correct ? renderMiss?.(question, verdict.given) : null}
+            {!verdict.correct && noteFor(question.item.id) ? (
+              <p className="itemnote">
+                <span className="itemnote__label">Your note</span>
+                {noteFor(question.item.id)}
+              </p>
+            ) : null}
             {definition.renderReveal(question.item, question)}
             {!verdict.correct ? definition.renderExamples?.(question.item) : null}
           </div>

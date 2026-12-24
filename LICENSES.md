@@ -43,6 +43,7 @@ Kanji Canvas's reference patterns derive from
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The patterns in
 `public/strokes/` are therefore a derivative work and carry the same terms.
 The stroke-order figures in `public/strokes/order/` are KanjiVG's own paths, unmodified apart from selection and sharding (`scripts/build-stroke-order.mjs`), under the same licence.
+`public/lookalikes/kanji.json`, the parts of each kanji and the characters nearest to it, is computed from KanjiVG's element names and strokes by `scripts/build-lookalikes.mjs` and carries the same terms.
 
 ## Tatoeba — example sentences
 

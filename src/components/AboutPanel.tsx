@@ -90,7 +90,8 @@ export function AboutPanel() {
         >
           © Ulrich Apel. Kanji Canvas's reference patterns derive from it, and the 205 characters
           it does not cover — mostly the kanji that turn up in names — are generated here from
-          KanjiVG directly. Either way the patterns shipped here carry the same terms.
+          KanjiVG directly. The stroke figures, the parts of each kanji and the look-alike list come
+          from it too. The patterns shipped here carry the same terms.
         </Credit>
 
         <Credit
@@ -188,8 +189,9 @@ export function AboutPanel() {
         </div>
       </dl>
       <p className="card__hint">
-        Kept: your name, email and review history. Nothing else, and nothing is sent anywhere but
-        Firebase. The Firebase project is shared with{' '}
+        Kept: your name, email, review history, settings and memory notes. Nothing is sent anywhere
+        but Firebase. The last few wrong answers to each word stay on this device, for the
+        comparisons under Sticking points. The Firebase project is shared with{' '}
         <a href="https://github.com/eduardob999/GHAPP" rel="noreferrer">
           Guitar Practice Companion
         </a>{' '}

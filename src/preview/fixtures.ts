@@ -297,3 +297,9 @@ export function previewEntries(): BacklogEntry[] {
     }];
   });
 }
+
+/** A memory note on about half of all items, long enough to wrap. */
+export function previewNote(itemId: string): string {
+  if (isPreviewEmpty() || hash(itemId) % 2 === 0) return '';
+  return 'The long stroke is the ground, so the short one on top is what grows out of it.';
+}

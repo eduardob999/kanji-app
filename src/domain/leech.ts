@@ -1,3 +1,5 @@
+import type { Level, StudyItem } from './items';
+import { reviewModeFor, type QuizMode, type ReviewMode } from './modes';
 import type { ItemReviewState } from './review';
 
 /**
@@ -71,4 +73,40 @@ export function slipScore(state: ItemReviewState | null | undefined): number {
   const lapses = state.lapses ?? 0;
   const reps = Math.max(state.totalReps ?? 0, lapses, 1);
   return lapses * (lapses / reps);
+}
+
+export interface StickingPoint {
+  item: StudyItem;
+  level: Level;
+  mode: ReviewMode;
+  state: ItemReviewState;
+}
+
+/**
+ * Every item that keeps slipping, worst first, one entry per memory.
+ *
+ * Takes candidates as the quizzes do, so the count on the Study screen, the list
+ * on Progress and the drill cannot disagree about what is on the list. Parked
+ * ones are included and carry `state.parked`: they are still sticking points,
+ * and only the drill has to leave them alone (`fixDrill.ts`).
+ */
+export function stickingPoints(
+  candidates: readonly { quiz: QuizMode; item: StudyItem; level: Level }[],
+  lookup: (mode: ReviewMode, itemId: string) => ItemReviewState | null,
+): StickingPoint[] {
+  const seen = new Set<string>();
+  const found: StickingPoint[] = [];
+
+  for (const { quiz, item, level } of candidates) {
+    const mode = reviewModeFor(quiz);
+    const state = lookup(mode, item.id);
+    if (!state || !isSlipping(state)) continue;
+    // Fill-in and listening are two ways of asking for one memory.
+    const key = `${mode}:${item.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    found.push({ item, level, mode, state });
+  }
+
+  return found.sort((a, b) => slipScore(b.state) - slipScore(a.state));
 }
