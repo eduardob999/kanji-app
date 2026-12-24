@@ -5,6 +5,8 @@ import { App } from './App';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 import { markInside } from './eco/inside';
 import { watchKeyboardInset, watchTabBar } from './viewport';
+import { Crash } from './eco/Crash';
+import { watchFaults } from './eco/faults';
 import './eco/tokens.css';
 import './styles.css';
 import './eco/eco.css';
@@ -25,8 +27,9 @@ if (!container) {
  * back in the entry, which is what the shell splits out.
  */
 markInside();
+watchFaults('kanjiba');
 const root = createRoot(container);
-const show = (app: ReactNode) => root.render(<StrictMode>{app}</StrictMode>);
+const show = (app: ReactNode) => root.render(<StrictMode><Crash>{app}</Crash></StrictMode>);
 
 if (import.meta.env.DEV && window.location.hash.startsWith('#/preview')) {
   void import('./preview/PreviewApp').then(({ PreviewApp }) => show(<PreviewApp />));

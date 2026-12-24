@@ -1,3 +1,4 @@
+import { noteFault } from '../eco/faults';
 import { Component, Suspense, lazy, type ComponentType, type ReactNode } from 'react';
 
 const loaders: (() => Promise<unknown>)[] = [];
@@ -34,7 +35,8 @@ export class LazyScreen extends Component<{ children: ReactNode }, { failed: boo
   }
 
   override componentDidCatch(error: unknown) {
-    console.error('[shell] A screen did not open.', error);
+    console.warn('[shell] A screen did not open.', error);
+    noteFault(error, 'crash');
   }
 
   override render() {
