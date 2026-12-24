@@ -193,7 +193,7 @@ export function AppearancePanel({ user }: { user: User }) {
 
       <h2 className="card__subtitle">Background colour</h2>
       <p className="card__body">
-        The ground everything sits on — the page, the cards, and the fields inside them. The app
+        The ground everything sits on: the page, the cards, and the fields inside them. The app
         keeps hold of how light each of those is, which is what keeps the writing on them
         readable.
       </p>

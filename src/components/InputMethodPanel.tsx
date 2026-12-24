@@ -71,7 +71,7 @@ export function InputMethodPanel({ user }: { user: User }) {
         </p>
         <p className="card__hint">
           Your answering speed is tracked separately for each method, so switching does not confuse
-          the scheduler about how well you know something — see <strong>Tools → Scheduler</strong>.
+          the scheduler about how well you know something. See <strong>Tools → Scheduler</strong>.
         </p>
       </details>
     </section>

@@ -803,12 +803,12 @@ export function QuizFrame({
               <p className="card__hint quiz__grade">
                 {gradeLabel(verdict.result)}
                 {verdict.intervalDays > 0
-                  ? ` — back in ${describeInterval(verdict.intervalDays)}`
+                  ? `, back in ${describeInterval(verdict.intervalDays)}`
                   : ''}
               </p>
 
               <p className="card__hint quiz__copyprompt">
-                Write it out once — that is what makes it stick.
+                Write it out once. That is what makes it stick.
               </p>
 
               <AnswerInput
@@ -835,7 +835,7 @@ export function QuizFrame({
               <div className="quiz__afterthoughts">
                 {copyAttempts > 0 ? (
                   <span className="quiz__copyhint" role="status">
-                    Not quite — it is on screen above.
+                    Not quite. It is on screen above.
                   </span>
                 ) : null}
                 {canSkipCopy || copyAttempts >= 2 ? (
@@ -865,7 +865,7 @@ export function QuizFrame({
               <p className="card__hint quiz__grade">
                 {gradeLabel(verdict.result)}
                 {verdict.intervalDays > 0
-                  ? ` — back in ${describeInterval(verdict.intervalDays)}`
+                  ? `, back in ${describeInterval(verdict.intervalDays)}`
                   : ''}
               </p>
 

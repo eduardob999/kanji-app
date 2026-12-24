@@ -40,7 +40,7 @@ function knownCause(error: unknown): string | null {
   const message = messageOf(error);
 
   if (code === 'permission-denied' || code === 'auth/user-token-expired') {
-    return 'Your session is no longer signed in. Signing in again should fix it — nothing stored is lost.';
+    return 'Your session is no longer signed in. Signing in again should fix it. Nothing stored is lost.';
   }
 
   if (

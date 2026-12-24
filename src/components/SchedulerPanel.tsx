@@ -54,7 +54,7 @@ export function SchedulerPanel({ user }: { user: User }) {
     const points = Math.round(Math.abs(bias) * 100);
 
     if (points < 5) {
-      return { tone: 'muted', text: 'Aimed about right — what the model expects and what happens agree.' };
+      return { tone: 'muted', text: 'Aimed about right. What the model expects and what happens agree.' };
     }
 
     return bias < 0
@@ -147,7 +147,7 @@ export function SchedulerPanel({ user }: { user: User }) {
         <p className="notice notice--muted">
           {reviews === 0
             ? 'Nothing answered yet. This fills in as you review.'
-            : 'Not enough second reviews yet — the first time you see an item there is nothing to predict from.'}
+            : 'Not enough second reviews yet. The first time you see an item there is nothing to predict from.'}
         </p>
       )}
 
@@ -173,7 +173,7 @@ export function SchedulerPanel({ user }: { user: User }) {
           {results.map(({ mode, label, result }) => (
             <li className="itemlist__row itemlist__row--stacked" key={mode}>
               <span className="itemlist__meaning">
-                <strong>{label}</strong> — {result.adopted ? 'improved' : 'unchanged'}: {result.reason}
+                <strong>{label}</strong>, {result.adopted ? 'improved' : 'unchanged'}: {result.reason}
               </span>
             </li>
           ))}

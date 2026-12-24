@@ -189,7 +189,7 @@ export function AppShell({ user }: AppShellProps) {
         {sync.hasPendingWrites ? (
           <span
             className="topbar__status topbar__status--pending"
-            title="Answered offline, or waiting on the server. Nothing is lost — it sends when it can."
+            title="Answered offline, or waiting on the server. Nothing is lost. It sends when it can."
           >
             saving
           </span>

@@ -30,7 +30,7 @@ export function ChoiceInput({ value, onChange, onSubmit, disabled, choices }: An
   }
 
   return (
-    <div className="choices" role="group" aria-label="Answer options">
+    <div className={`choices${options.every((o) => [...o].length <= 2) ? ' choices--glyph' : ''}`} role="group" aria-label="Answer options">
       {options.map((option) => {
         const chosen = value === option;
         return (

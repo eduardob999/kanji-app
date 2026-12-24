@@ -144,7 +144,7 @@ export function LegacyImport({ user, onDone }: { user: User; onDone?: () => void
       setMessage(
         describeFailure(
           error,
-          'The import did not finish. It is written as one batch, so nothing was half-applied, and running it again is safe — it only ever fills in what is missing.',
+          'The import did not finish. It is written as one batch, so nothing was half-applied, and running it again is safe. It only ever fills in what is missing.',
         ),
       );
     }

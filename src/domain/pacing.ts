@@ -155,7 +155,7 @@ export function pace(load: Load): Pacing {
       note:
         maxNew > 0
           ? `Finding your rhythm. ${maxNew} new ${maxNew === 1 ? 'item' : 'items'} this time, which grows as you finish sessions.`
-          : 'Finding your rhythm — nothing left to introduce in these modes.',
+          : 'Finding your rhythm, nothing left to introduce in these modes.',
     };
   }
 
@@ -210,7 +210,7 @@ function noteFor(state: PaceState, due: number, maxNew: number): string {
     case 'steady':
       return maxNew > 0
         ? `Keeping up. ${maxNew} new ${maxNew === 1 ? 'item' : 'items'} mixed in.`
-        : 'Keeping up. No new material today — the queue comes first.';
+        : 'Keeping up. No new material today. The queue comes first.';
     case 'behind':
       return `${due.toLocaleString()} due is more than you have been getting through, so nothing new is being introduced until it comes down.`;
     case 'struggling':

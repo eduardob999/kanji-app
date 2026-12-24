@@ -264,7 +264,7 @@ export function ProgressPanel({ user }: { user: User }) {
                 <span
                   className="levels__bar"
                   title={
-                    `${level.total} items — ` +
+                    `${level.total} items, ` +
                     BANDS.map((b) => `${bandLabel(b)} ${level.counts[b]}`).join(', ')
                   }
                 >
@@ -379,14 +379,14 @@ export function ProgressPanel({ user }: { user: User }) {
               <strong>Held</strong> counts only what the schedule can vouch for: known is a month or
               more of expected retention, familiar a week or more, counted as half.{' '}
               <strong>Seen</strong> is everything you have started. They are not a count of how
-              often you have answered — that was the old app’s measure, and it rewarded attendance
+              often you have answered. That was the old app’s measure, and it rewarded attendance
               rather than knowing.
             </p>
             {progress.counts.learning > 0 ? (
               <p className="card__hint">
                 Imported items begin in <strong>Learning</strong> and stay there until you answer
                 them here. The old app recorded <em>that</em> you were right, never <em>when</em>,
-                so there is nothing to vouch for yet — the first real answer replaces the guess with
+                so there is nothing to vouch for yet. The first real answer replaces the guess with
                 a measurement, and the bars move then.
               </p>
             ) : null}

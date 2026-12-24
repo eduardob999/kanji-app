@@ -89,7 +89,7 @@ export function AboutPanel() {
           licence="CC BY-SA 3.0"
         >
           © Ulrich Apel. Kanji Canvas's reference patterns derive from it, and the 205 characters
-          it does not cover — mostly the kanji that turn up in names — are generated here from
+          it does not cover, mostly the kanji that turn up in names, are generated here from
           KanjiVG directly. The stroke figures, the parts of each kanji and the look-alike list come
           from it too. The patterns shipped here carry the same terms.
         </Credit>
@@ -101,7 +101,7 @@ export function AboutPanel() {
           licence="open source"
         >
           A model of forgetting, rather than a rule of thumb. It starts from published averages and
-          fits itself to you — see <strong>Tools → Scheduler</strong>.
+          fits itself to you. See <strong>Tools → Scheduler</strong>.
         </Credit>
 
         <Credit
@@ -195,7 +195,7 @@ export function AboutPanel() {
         <a href="https://github.com/eduardob999/GHAPP" rel="noreferrer">
           Guitar Practice Companion
         </a>{' '}
-        so that one sign-in covers both — they are the same browser origin. The two apps write to
+        so that one sign-in covers both, because they are the same browser origin. The two apps write to
         separate collections and neither can overwrite the other’s. Nexo, on the same origin, shares
         the sign-in too, and Kanjiba keeps one small summary for it (how much is due, today’s count
         and your streak) so Nexo can show it without reading your history.

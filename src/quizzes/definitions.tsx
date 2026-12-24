@@ -413,7 +413,7 @@ function AudioPrompt({ item, sentence, voice, helpers }: AudioPromptProps) {
       <p className="quiz__gloss">{item.meaning || 'no meaning recorded'}</p>
 
       {plays > 1 ? (
-        <p className="quiz__note">Replays count as a hint — this one is graded as a struggle.</p>
+        <p className="quiz__note">Replays count as a hint. This one is graded as a struggle.</p>
       ) : null}
       {!sentence ? (
         <p className="quiz__note">No example sentence; the word is announced alone.</p>

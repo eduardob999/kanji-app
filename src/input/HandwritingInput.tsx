@@ -280,7 +280,7 @@ export function HandwritingInput({ value, onChange, onSubmit, disabled }: Answer
           ))
         ) : (
           <span className="handwriting__hint">
-            {strokes.current.length > 0 ? 'No match — try again, or type it' : 'One character at a time'}
+            {strokes.current.length > 0 ? 'No match. Try again, or type it' : 'One character at a time'}
           </span>
         )}
       </div>

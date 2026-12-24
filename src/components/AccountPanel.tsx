@@ -57,7 +57,7 @@ export function AccountPanel({ user }: { user: User }) {
       </p>
 
       <p className="card__hint">
-        This shares a Firebase project with Guitar Practice Companion — both apps are served from
+        This shares a Firebase project with Guitar Practice Companion. Both apps are served from
         the same domain, so one sign-in covers both. Kanjiba writes only under your own user:{' '}
         <code>reviews</code>, <code>reviewLog</code>, <code>settings/background</code>, its own
         corner of your profile, and <code>eco/kanjiba</code>, a small summary (what is due,
@@ -103,7 +103,7 @@ export function AccountPanel({ user }: { user: User }) {
         </dl>
       ) : (
         <p className="card__body">
-          No profile document yet. It is created on your first sign-in — if this persists, check
+          No profile document yet. It is created on your first sign-in. If this persists, check
           your Firestore security rules.
         </p>
       )}

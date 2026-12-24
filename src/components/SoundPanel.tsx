@@ -66,7 +66,7 @@ export function SoundPanel({ user }: { user: User }) {
 
       <p className="card__hint">
         Nothing plays while Japanese is being read aloud, and nothing plays at all in
-        <strong> Practice (silent)</strong> — that screen exists for a room where sound is not
+        <strong> Practice (silent)</strong>. That screen exists for a room where sound is not
         allowed, and a chime is still a sound.
       </p>
     </section>
