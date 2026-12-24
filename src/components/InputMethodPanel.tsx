@@ -25,8 +25,7 @@ export function InputMethodPanel({ user }: { user: User }) {
   const current = profile?.kanjiba.inputMethod ?? DEFAULT_INPUT_METHOD;
 
   return (
-    <section className="card">
-      <h1 className="card__title">Input method</h1>
+    <section className="card" aria-label="Input method">
       <p className="card__body">
         Japanese input cannot be assumed about a device, so it is a choice rather than a guess.
       </p>

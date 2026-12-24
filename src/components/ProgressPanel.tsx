@@ -144,9 +144,7 @@ export function ProgressPanel({ user }: { user: User }) {
     progress.counts.known + progress.counts.familiar + progress.counts.learning === 0;
 
   return (
-    <section className="card">
-      <h1 className="card__title">Progress</h1>
-
+    <section className="card" aria-label="Progress">
       {error ? (
         <p className="notice notice--error" role="alert">
           {error}

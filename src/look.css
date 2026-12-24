@@ -1,0 +1,126 @@
+/*
+ * The look shared with Nexo, from 24 Dec 2026: one typeface, a quieter paper ground, cards without outlines, one number
+ * and one button on the first screen, a tab bar that floats, and a rail beside the page at a computer.
+ *
+ * A layer over styles.css on purpose. The ground colours are in domain/theme.ts, since the Appearance screen owns them, and
+ * the shapes live here; the quiz's own sizes, the dock and everything measured
+ * against a phone's keyboard stay where they were worked out. Removing the import in main.tsx brings the old look back.
+ */
+@font-face { font-family: 'Instrument Sans'; font-weight: 400; font-display: swap; src: url('./fonts/instrument-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 600; font-display: swap; src: url('./fonts/instrument-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 700 800; font-display: swap; src: url('./fonts/instrument-sans-latin-700-normal.woff2') format('woff2'); }
+
+:root { --radius: 24px; --radius-sm: 14px; --border: rgba(249, 243, 232, 0.12); }
+@media (prefers-color-scheme: light) {
+  :root { --border: rgba(18, 31, 46, 0.1); }
+}
+
+body { font-family: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans JP', sans-serif; }
+
+/* The name of the screen, on the left and large enough to be one. */
+.topbar { width: 100%; padding: 4px 4px 8px; border-bottom: 0; }
+.topbar__where { font-size: 1.25rem; letter-spacing: -0.015em; }
+.topbar__status { border: 0; padding: 4px 0; background: none; font-size: 0.875rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.topbar__status::first-letter { text-transform: uppercase; }
+
+:is(.section-head__eyebrow, .card__subtitle, .credit__what, .pill--slipping) { letter-spacing: 0; text-transform: none; }
+.section-head__eyebrow { font-size: 0.875rem; font-weight: 600; }
+.card__subtitle { font-size: 1rem; font-weight: 700; color: var(--text); }
+
+.card { border-color: transparent; }
+.button { border-radius: var(--radius-pill); }
+.button--ghost { border-color: transparent; background: var(--bg-inset); color: var(--text); }
+.button:not(:disabled):hover { transform: none; }
+.button--primary:not(:disabled):hover { filter: brightness(1.08); }
+.pill { background: var(--bg-inset); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pill--slipping { background: color-mix(in srgb, var(--pending) 14%, transparent); color: var(--pending); }
+.segmented__option { border-color: transparent; background: var(--bg-inset); }
+.segmented__option--active { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.segmented__option--active .segmented__name { color: inherit; }
+.menu { gap: 0; overflow: hidden; border-radius: var(--radius); background: var(--bg-elevated); }
+.menu li + li { border-top: 1px solid var(--border); }
+.menu .menu__item, .menu li:first-child .menu__item { border: 0; border-radius: 0; background: none; }
+.menu__item:hover { transform: none; background: color-mix(in srgb, var(--bg-inset) 50%, transparent); }
+.menu__item:focus-visible { outline-offset: -3px; }
+
+/* The first screen: what this round is, and Start. */
+.today { display: grid; gap: 18px; }
+.today > *, .today__due > * { margin: 0; }
+.today__plan { display: grid; gap: 8px; font-size: 0.95rem; font-weight: 600; }
+.today__plan > span { display: flex; justify-content: space-between; gap: 12px; }
+.today__plan small { white-space: nowrap; color: var(--text-muted); font-size: inherit; font-weight: 500; font-variant-numeric: tabular-nums; }
+.today__bar { display: flex; gap: 3px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bg-inset); }
+.today__bar i { min-width: 3px; background: var(--accent); }
+.today__round { display: flex; align-items: baseline; gap: 10px; }
+.today__round b { font-size: 4rem; line-height: 0.95; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--accent); }
+.today__round span { font-size: 1.25rem; font-weight: 600; }
+.today .button + .practice__fix { margin-top: -6px; }
+.today__line { color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; }
+.today__line--warn { color: var(--pending); }
+.today .button--block { min-height: 60px; font-size: 1.125rem; }
+.today__due { display: grid; gap: 10px; padding-top: 18px; border-top: 1px solid var(--border); }
+.today__due .today__bar i:nth-child(2) { background: color-mix(in srgb, var(--accent) 60%, var(--bg-inset)); }
+.today__due .today__bar i:nth-child(3) { background: color-mix(in srgb, var(--accent) 32%, var(--bg-inset)); }
+.today__due dl { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; }
+.today__due dl div { display: flex; align-items: center; gap: 7px; color: var(--text-muted); font-size: 0.875rem; }
+.today__due dt { display: flex; align-items: center; gap: 7px; }
+.today__due dt::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
+.today__due dl div:nth-child(2) dt::before { background: color-mix(in srgb, var(--accent) 60%, var(--bg-inset)); }
+.today__due dl div:nth-child(3) dt::before { background: color-mix(in srgb, var(--accent) 32%, var(--bg-inset)); }
+.today__due dd { margin: 0; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.today .practice__fix { justify-content: space-between; min-height: 52px; padding: 0 18px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--pending) 12%, transparent); color: var(--pending); font-size: 0.95rem; font-weight: 600; text-decoration: none; }
+.today .practice__fix::after { content: '›'; font-size: 1.4em; line-height: 1; }
+
+/* The bar: the shape on the icon says where you are. */
+.tabbar { border-top: 0; box-shadow: 0 -1px 0 var(--border); }
+.tabbar__tab svg { box-sizing: content-box; padding: 5px 18px; border-radius: 17px; }
+.tabbar__tab { gap: 3px; padding: 4px 2px; }
+.tabbar__tab--active { background: none; color: var(--text); }
+.tabbar__tab--active svg { background: var(--accent); color: var(--on-accent); }
+
+@media (max-width: 22.5em) {
+  .today { gap: 10px; }
+  .today__round b { font-size: 2.75rem; }
+  .today .button--block { min-height: 52px; padding: 12px; }
+  .today__due { padding-top: 10px; gap: 8px; }
+  .today .practice__fix { min-height: 44px; margin-top: -4px; }
+  .today__line { font-size: 0.875rem; line-height: 1.35; }
+  .today__due dl { gap: 4px 12px; }
+  .today__due dl div { gap: 5px; font-size: 0.8rem; }
+  .today .disclosure, .today .card__hint { margin-top: -8px; }
+}
+
+/* A phone is held; a computer is wide. The bar becomes a rail and the page keeps the middle. */
+@media (min-width: 62.5em) {
+  :root { --tabbar-clearance: 32px; --rail: 216px; }
+  .screen { padding-left: calc(var(--rail) + 32px); padding-right: 32px; }
+  .tabbar { inset: 0 auto 0 0; width: var(--rail); box-sizing: border-box; grid-auto-flow: row; align-content: start; gap: 2px; padding: 84px 12px 16px; background: var(--bg-elevated); box-shadow: 1px 0 0 var(--border); }
+  .tabbar__tab { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; font-size: 0.95rem; }
+  .tabbar__tab svg { padding: 0; }
+  .tabbar__tab:hover { background: color-mix(in srgb, var(--bg-inset) 55%, transparent); }
+  .tabbar__tab--active, .tabbar__tab--active:hover { background: var(--bg-inset); }
+  .tabbar__tab--active svg { background: none; color: var(--accent); }
+  .tabbar::before { content: 'Kanjiba'; position: absolute; inset: 28px auto auto 24px; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.015em; }
+  .topbar, .content, .crumbs, .updatebar { max-width: 720px; }
+  .today { padding: 32px; }
+  .heat, .readout { max-width: none; }
+}
+
+/* Plates that had an outline because they had no colour of their own. */
+.choices__option, .select, .field input, .field select { border-color: transparent; background: var(--bg-inset); }
+.choices__option--chosen { border-color: var(--accent); }
+.meter { height: 8px; }
+
+/* The answer strip ends where its card does; the card's padding is smaller on a phone. */
+@media (max-width: 26.875em) { .quiz__dock { margin: 0 -14px -14px; padding: 10px 14px calc(4px + env(safe-area-inset-bottom)); } }
+@media (max-width: 22.5em) {
+  .quiz__dock { margin: 0 -12px -12px; padding: 10px 12px calc(2px + env(safe-area-inset-bottom)); }
+  [data-keyboard='open'] .quiz__dock { margin: 0 -10px -8px; padding: 6px 10px 0; }
+}
+.quiz__dock { border-top-color: transparent; }
+
+/* The smallest phone with enlarged text, while typing: the longest question may shrink to the audit's floor before it is cut. */
+@media (max-width: 17em) {
+  [data-keyboard='open'] .quiz__gloss { font-size: max(12.5px, calc(1rem * var(--fit, 1))); line-height: 1.2; }
+  [data-keyboard='open'] .quiz__readings { margin-bottom: 4px; }
+}

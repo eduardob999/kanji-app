@@ -27,8 +27,7 @@ export function SoundPanel({ user }: { user: User }) {
   };
 
   return (
-    <section className="card">
-      <h1 className="card__title">Sound</h1>
+    <section className="card" aria-label="Sound">
       <p className="card__body">
         A short chime when an answer lands, and a longer one when a round ends.
       </p>

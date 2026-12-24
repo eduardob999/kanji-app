@@ -90,8 +90,7 @@ export function SchedulerPanel({ user }: { user: User }) {
   }, [user.uid]);
 
   return (
-    <section className="card">
-      <h1 className="card__title">Scheduler</h1>
+    <section className="card" aria-label="Scheduler">
       <p className="card__body">
         The intervals come from FSRS, a model of forgetting. It starts from published averages and
         moves toward you as it collects evidence.

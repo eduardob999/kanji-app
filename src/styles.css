@@ -40,10 +40,10 @@
    * emphatic either way, and the eye fills in a word it already knows.
    */
   --on-accent: #101a24;
-  --bg: #101a24;
-  --bg-elevated: #17242f;
+  --bg: #0f161d;
+  --bg-elevated: #18222c;
   /* One level deeper than elevated: insets, diagram plates, empty meters. */
-  --bg-inset: #1e2f3d;
+  --bg-inset: #22303c;
   --border: rgba(249, 243, 232, 0.1);
   /* The paper colour, used as the writing. */
   --text: #f3ece0;
@@ -95,9 +95,9 @@
     --accent-soft: #40628a;
     --accent-wash: rgba(27, 53, 80, 0.1);
     /* Washi, sampled from the artwork's corners. */
-    --bg: #faf4ea;
-    --bg-elevated: #fffdf7;
-    --bg-inset: #f0e7d7;
+    --bg: #f4f2ed;
+    --bg-elevated: #fefdfb;
+    --bg-inset: #ece9e1;
     --border: rgba(18, 31, 46, 0.12);
     --text: #121f2e;
     --text-muted: #5b6a78;

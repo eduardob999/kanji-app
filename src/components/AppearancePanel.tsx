@@ -144,8 +144,7 @@ export function AppearancePanel({ user }: { user: User }) {
   };
 
   return (
-    <section className="card">
-      <h1 className="card__title">Appearance</h1>
+    <section className="card" aria-label="Appearance">
       <p className="card__body">
         The accent runs through every button, tab and bar in the app. Pick a hue; the app keeps
         hold of how light it is, which is what keeps text on it readable.

@@ -96,17 +96,17 @@ describe('every background hue', () => {
     // The palette these replace, to the byte: a change to the recipe that moves
     // the app off its own icon should have to be deliberate.
     // Unset is the app's own palette, which is two hues: ink at 249 and washi
-    // at 81. Reproducing it means each theme falling back to its own.
+    // at 89. Reproducing it means each theme falling back to its own.
     expect(groundTokens(undefined, 'dark')).toMatchObject({
-      bg: '#101a24',
-      bgElevated: '#17242f',
-      bgInset: '#1e2f3d',
+      bg: '#0f161d',
+      bgElevated: '#18222c',
+      bgInset: '#22303c',
       text: '#f3ece0',
     });
     expect(groundTokens(undefined, 'light')).toMatchObject({
-      bg: '#faf4ea',
-      bgElevated: '#fffdf7',
-      bgInset: '#f0e7d7',
+      bg: '#f4f2ed',
+      bgElevated: '#fefdfb',
+      bgInset: '#ece9e1',
       text: '#121f2e',
     });
   });

@@ -21,7 +21,7 @@ export const DEFAULT_HUE = 250;
 /**
  * The ground's own hue when nobody has chosen one.
  *
- * This is the *dark* theme's, and the light theme's is 81 — the palette is two
+ * This is the *dark* theme's, and the light theme's is 89 — the palette is two
  * hues by design, ink and washi, and reproducing the app as drawn means
  * honouring both. So the stored setting is absent until a learner picks
  * something, and each theme falls back to its own; a chosen hue applies to
@@ -35,8 +35,8 @@ export type Scheme = 'dark' | 'light';
  * The ground the app is painted on, as three steps and a hue.
  *
  * The page, the cards on it, and the insets inside those — measured from the
- * palette they replace, so the default hue reproduces the app as drawn: #101a24,
- * #17242f and #1e2f3d on dark; #faf4ea, #fffdf7 and #f0e7d7 on light.
+ * shared look of 24 Dec 2026 (`src/look.css`), quieter than the first palette so
+ * the app sits beside Nexo.
  *
  * Only the hue moves. The lightness of each step is what decides whether text
  * on it can be read, and that stays the app's — the same bargain the accent
@@ -46,9 +46,9 @@ export type Scheme = 'dark' | 'light';
 const GROUND_RECIPE = {
   dark: {
     hue: 249,
-    page: [0.2132, 0.0247, 0],
-    card: [0.2537, 0.0276, -4.3],
-    inset: [0.2969, 0.0341, -4.9],
+    page: [0.1965, 0.0177, 0],
+    card: [0.2472, 0.0239, 0],
+    inset: [0.302, 0.0288, -4],
     /*
      * The quieter writing, which follows the ground rather than staying grey.
      *
@@ -65,11 +65,11 @@ const GROUND_RECIPE = {
     muted: [0.71, 0.022, -4],
   },
   light: {
-    hue: 80.7,
-    page: [0.9691, 0.0147, 0],
-    card: [0.9939, 0.0082, 10.8],
-    inset: [0.9307, 0.0234, 1.4],
-    muted: [0.51, 0.028, 164],
+    hue: 88.6,
+    page: [0.9613, 0.007, 0],
+    card: [0.9943, 0.0028, -4],
+    inset: [0.9341, 0.0112, 1.1],
+    muted: [0.5, 0.024, 160],
   },
 } as const;
 

@@ -339,7 +339,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
   }
 
   return (
-    <section className="card" aria-label={silent ? 'Practice (silent)' : 'Practice'}>
+    <section className={`card${counts && !error && !(caps?.planMet && activePlan) ? ' today' : ''}`} aria-label={silent ? 'Practice (silent)' : 'Practice'}>
       {/*
         No heading here. The shell's top bar is directly above this card and
         already says "Practice", or "Practice (silent)", as the page's `h1` —
@@ -395,80 +395,43 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
         </>
       ) : (
         <>
-          {activePlan?.note ? <p className="practice__plan">{activePlan.note}</p> : null}
-          <div className="tally">
-            <div className="tally__figure">
-              <span className="tally__number">{counts.due.toLocaleString()}</span>
-              <span className="tally__label">due</span>
+          {activePlan && activePlan.maxItems > 0 ? (
+            <div className="today__plan">
+              <span>
+                {activePlan.note ?? 'Today’s plan'}
+                <small>
+                  {doneToday.toLocaleString()} of {activePlan.maxItems.toLocaleString()}
+                </small>
+              </span>
+              <span className="today__bar" aria-hidden="true">
+                {doneToday > 0 ? <i style={{ width: `${Math.min(100, (doneToday / activePlan.maxItems) * 100)}%` }} /> : null}
+              </span>
             </div>
-            <div className="tally__figure tally__figure--muted">
-              <span className="tally__number">{counts.unseen.toLocaleString()}</span>
-              <span className="tally__label">not yet seen</span>
-            </div>
-          </div>
-          {counts.due > 0 ? (
-            // What the due figure is made of. Reading and writing are separate
-            // memories of the same words, so a word can be owed on both.
-            <p className="tally__split">
-              {(
-                [
-                  [counts.dueBy['vocab-reading'], 'reading'],
-                  [counts.dueBy['vocab-writing'], 'writing'],
-                  [counts.dueBy.kanji, 'kanji'],
-                ] as const
-              )
-                .filter(([n]) => n > 0)
-                .map(([n, label]) => `${n.toLocaleString()} ${label}`)
-                .join(' · ')}
-            </p>
+          ) : activePlan?.note ? (
+            <p className="practice__plan">{activePlan.note}</p>
           ) : null}
 
+          {/*
+            What the round will be, not what it is allowed to be. `maxItems` is
+            a ceiling: with nothing due and a ration of eight, it reads fifteen
+            while the schedule is eight.
+          */}
           {pacing ? (
-            <>
-              {backlog?.active ? (
-                // The buffer explains the number above better than pacing's
-                // "behind" note does: the pile is held, and this is the day.
-                <p className="notice notice--muted">
-                  {backlog.buffered.toLocaleString()} held in the buffer, {backlog.perDay.toLocaleString()} released a day
-                  {backlog.clearBy ? `, clear by ${shortDate(backlog.clearBy)}` : ''}.
-                </p>
-              ) : (
-                <p className={`notice notice--${pacing.state === 'behind' || pacing.state === 'struggling' ? 'warn' : 'muted'}`}>
-                  {pacing.note}
-                </p>
-              )}
-              <p className="card__body">
-                {/*
-                  What the round will be, not what it is allowed to be.
-                  `maxItems` is a ceiling: with nothing due and a ration of
-                  eight, it reads fifteen while the schedule is eight, and the
-                  line above has just said eight, so the screen contradicted
-                  itself on the first launch of a new account.
-                */}
-                {round} question{round === 1 ? '' : 's'} this time
-                {planSized && activePlan
-                  ? doneToday > 0
-                    ? `: Nexo’s plan of ${activePlan.maxItems.toLocaleString()} for today, less ${doneToday.toLocaleString()} already done`
-                    : `, as Nexo’s plan sets for today`
-                  : `, ${typesInPlay} interleaved`}
-                {counts.due > 0 ? ', most overdue first' : ''}.
-                {/*
-                  Short, because this sits directly above Start and prose above
-                  a button pushes it down. At the system's larger text sizes on
-                  a 320px phone these two clauses were four lines and Start was
-                  21px past the fold — the screen's whole purpose, below the
-                  fold, because of a sentence explaining it.
-                */}
-                {practice === 0
-                  ? ''
-                  : scheduled > 0
-                    ? ' Then it keeps going with words you have met.'
-                    : ' Nothing is due, so this round is practice.'}
-                {pacing.state === 'behind' && !backlog?.active
-                  ? ` About ${pacing.sustainableRate.toLocaleString()} a day keeps pace with what falls due; the backlog on top of that comes down slower.`
-                  : ''}
-              </p>
-            </>
+            <p className="today__round">
+              <b>{round.toLocaleString()}</b>
+              <span>question{round === 1 ? '' : 's'}</span>
+            </p>
+          ) : null}
+          {pacing ? (
+            <p className="today__line">
+              {planSized ? 'The rest of today’s plan' : `${typesInPlay.charAt(0).toUpperCase()}${typesInPlay.slice(1)} mixed`}
+              {counts.due > 0 ? ', most overdue first' : ''}.
+              {practice === 0
+                ? ''
+                : scheduled > 0
+                  ? ' Then it keeps going with words you have met.'
+                  : ' Nothing is due, so this round is practice.'}
+            </p>
           ) : null}
 
           <button
@@ -479,6 +442,28 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
             Start
           </button>
           {fixLink}
+
+          <div className="today__due">
+            {counts.due > 0 ? (
+              // Reading and writing are separate memories of the same words,
+              // so a word can be owed on both.
+              <DueSplit due={counts.dueBy} total={counts.due} />
+            ) : null}
+            <p className="today__line">
+              {counts.due.toLocaleString()} due, {counts.unseen.toLocaleString()} not yet seen.
+              {backlog?.active
+                ? ` ${backlog.buffered.toLocaleString()} held in the buffer, ${backlog.perDay.toLocaleString()} released a day${backlog.clearBy ? `, clear by ${shortDate(backlog.clearBy)}` : ''}.`
+                : ''}
+            </p>
+            {pacing && !backlog?.active ? (
+              <p className={`today__line${pacing.state === 'behind' || pacing.state === 'struggling' ? ' today__line--warn' : ''}`}>
+                {pacing.note}
+                {pacing.state === 'behind'
+                  ? ` About ${pacing.sustainableRate.toLocaleString()} a day keeps pace with what falls due; the backlog on top of that comes down slower.`
+                  : ''}
+              </p>
+            ) : null}
+          </div>
 
           {/*
             The one-time import, below Start rather than above it.
@@ -505,6 +490,35 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
         </>
       )}
     </section>
+  );
+}
+
+/** What is due, by the memory it belongs to, as one bar and its key. */
+function DueSplit({ due, total }: { due: ReturnType<typeof countDue>['dueBy']; total: number }) {
+  const parts = (
+    [
+      [due['vocab-reading'], 'reading'],
+      [due['vocab-writing'], 'writing'],
+      [due.kanji, 'kanji'],
+    ] as const
+  ).filter(([n]) => n > 0);
+
+  return (
+    <>
+      <span className="today__bar" aria-hidden="true">
+        {parts.map(([n, label]) => (
+          <i key={label} style={{ width: `${(n / total) * 100}%` }} />
+        ))}
+      </span>
+      <dl>
+        {parts.map(([n, label]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{n.toLocaleString()}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   );
 }
 

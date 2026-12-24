@@ -888,7 +888,8 @@ function inspect(minTap, minFont) {
    * correct; the button was simply not visible.
    */
   const bar = document.querySelector('.tabbar');
-  const barBox = bar && getComputedStyle(bar).display !== 'none'
+  // At a computer the bar is a rail down the left side, which covers nothing.
+  const barBox = bar && getComputedStyle(bar).display !== 'none' && bar.getBoundingClientRect().top > 0
     ? bar.getBoundingClientRect()
     : null;
 
