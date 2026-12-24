@@ -1,5 +1,6 @@
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { User } from 'firebase/auth';
 import { App } from './App';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 import { watchKeyboardInset, watchTabBar } from './viewport';
@@ -27,6 +28,11 @@ const show = (app: ReactNode) => root.render(<StrictMode>{app}</StrictMode>);
 
 if (import.meta.env.DEV && window.location.hash.startsWith('#/preview')) {
   void import('./preview/PreviewApp').then(({ PreviewApp }) => show(<PreviewApp />));
+} else if (import.meta.env.DEV && window.location.search === '?preview') {
+  // `/?preview` walks the whole app without signing in. The pretend user can read and write nothing: the rules refuse it.
+  void import('./components/AppShell').then(({ AppShell }) =>
+    show(<AppShell user={{ uid: 'preview', displayName: 'Preview', email: null, photoURL: null } as User} />),
+  );
 } else {
   show(<App />);
 }
