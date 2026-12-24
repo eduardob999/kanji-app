@@ -1,4 +1,5 @@
 import { ECO_JLPT, planFor, type EcoStudyPlan } from './contract';
+import { leftToday } from './today';
 
 /** Where a finished Kanjiba block sends him next: today's JLPT section, when Nexo planned one. */
 export interface NextStep {
@@ -8,7 +9,8 @@ export interface NextStep {
 
 /**
  * One study session across the two apps (CONTRACT 10.5): once Kanjiba's target for today is met and
- * Nexo's plan gives JLPT minutes, the way out of Kanjiba is the JLPT block rather than Nexo. Pure.
+ * Nexo's plan gives JLPT minutes, the way out of Kanjiba is the JLPT block rather than Nexo. Not when
+ * JLPT is already done today, which this device knows from the JLPT app's own note (today.ts).
  */
 export function nextStudyStep(summary: { todayTarget?: number | undefined; todayDone?: number | undefined }, plan: EcoStudyPlan | null, now: number): NextStep | null {
   const kanjiba = planFor(plan, 'kanjiba', now);
@@ -16,7 +18,9 @@ export function nextStudyStep(summary: { todayTarget?: number | undefined; today
   if (!kanjiba || !jlpt || jlpt.minutes <= 0) return null;
   const target = summary.todayTarget ?? kanjiba.maxItems;
   if (target <= 0 || (summary.todayDone ?? 0) < target) return null;
-  return { label: `Next: JLPT · ${jlpt.maxItems} questions`, href: `${ECO_JLPT.base}?from=nexo#/today` };
+  const left = leftToday('jlpt', jlpt.maxItems, now);
+  if (left === 0) return null;
+  return { label: `Next: JLPT · ${left} ${left === 1 ? 'question' : 'questions'}`, href: `${ECO_JLPT.base}?from=nexo#/today` };
 }
 
 const KEY = 'kanjiba:next';

@@ -7,6 +7,7 @@ import { parseBucketId } from '../domain/modes';
 import { mergeHistory } from '../domain/ecoInsight';
 import { isEcoSummary, planFor, readInsight, type EcoStudyPlan, type EcoSummary } from '../eco/contract';
 import { nextStudyStep, publishNextStep, showDueBadge } from '../eco/nextStep';
+import { noteToday } from '../eco/today';
 import { knownHistory } from './historyMemo';
 import { readBufferSettingFromCache, readPlanFromCache } from './backlog';
 
@@ -192,6 +193,7 @@ export async function maybeWriteEcoSummary(
     if (isEcoSummary(summary) && typeof window !== 'undefined') {
       // Local only, written or not: the icon count and the way on to JLPT once today's block is done.
       showDueBadge(summary.dueNow);
+      noteToday('kanjiba', summary.todayDone ?? 0, summary.todayTarget ?? 0, now);
       publishNextStep(nextStudyStep(summary, plan, now));
     }
     if (!isEcoSummary(summary) || !shouldWriteEco(reason, memo, summary, now)) return null;

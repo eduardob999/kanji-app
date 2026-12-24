@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextStudyStep, showDueBadge } from './nextStep';
+import { noteToday } from './today';
 import type { EcoAppPlan, EcoStudyPlan } from './contract';
 
 const now = Date.parse('2026-12-17T09:00:00+09:00');
@@ -19,6 +20,15 @@ describe('nextStudyStep', () => {
     expect(nextStudyStep({ todayTarget: 90, todayDone: 90 }, plan(0), now)).toBeNull();
     expect(nextStudyStep({ todayTarget: 90, todayDone: 90 }, plan(15, '2026-12-16'), now)).toBeNull();
     expect(nextStudyStep({ todayTarget: 90, todayDone: 90 }, null, now)).toBeNull();
+  });
+  it('counts what is left of JLPT, and stays quiet when JLPT was done first', () => {
+    const m = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) });
+    noteToday('jlpt', 44, 45, now);
+    expect(nextStudyStep({ todayTarget: 90, todayDone: 90 }, plan(15), now)?.label).toBe('Next: JLPT · 1 question');
+    noteToday('jlpt', 45, 45, now);
+    expect(nextStudyStep({ todayTarget: 90, todayDone: 90 }, plan(15), now)).toBeNull();
+    vi.unstubAllGlobals();
   });
   it('falls back to the plan cap when the summary has no target', () => {
     expect(nextStudyStep({ todayDone: 90 }, plan(15), now)).not.toBeNull();
