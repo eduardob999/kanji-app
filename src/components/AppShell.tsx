@@ -15,7 +15,6 @@ import { useSyncStatus } from '../hooks/useSyncStatus';
 import { useScreenMove } from '../hooks/screenMove';
 import { useModelFit } from '../hooks/useModelFit';
 import { useUserProfile } from '../hooks/useUserProfile';
-import { EMPTY_MODEL } from '../storage/modelState';
 import { useTheme } from '../hooks/useTheme';
 import { useBackground } from '../hooks/useBackground';
 import { AppMark } from './AppMark';
@@ -70,7 +69,7 @@ export function AppShell({ user }: AppShellProps) {
   // Retunes the memory model to this learner once enough new answers have
   // built up, in idle time after the app has settled. Mounted here so it runs
   // once per launch rather than once per screen that happens to want it.
-  useModelFit(user, profile?.kanjiba.adaptive ?? EMPTY_MODEL);
+  useModelFit(user, profile?.kanjiba.adaptive ?? null);
 
   // The small summary Nexo shows on its Today screen. Writes only, from the
   // local cache; see storage/ecoSummary.ts.

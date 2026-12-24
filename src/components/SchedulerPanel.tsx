@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { DEFAULT_INPUT_METHOD } from '../domain/inputMethod';
-import { QUIZ_MODES, quizModeLabel } from '../domain/modes';
+import { QUIZ_MODES, REVIEW_MODES, quizModeLabel } from '../domain/modes';
 import { isAdapted, profileFor } from '../domain/fluency';
 import {
   MIN_REVIEWS_TO_FIT,
   calibration,
   calibrationBias,
-  type CalibrationBucket,
+  mergeCalibrations,
 } from '../domain/optimiser';
 import { useModelFit } from '../hooks/useModelFit';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { EMPTY_MODEL, weightsFor } from '../storage/modelState';
-import { loadReviewHistory } from '../storage/reviewLog';
+import { loadReviewHistory, type LogRecord } from '../storage/reviewLog';
 
 /**
  * What the scheduler currently believes, and how well it has been doing.
@@ -37,9 +37,14 @@ export function SchedulerPanel({ user }: { user: User }) {
 
   // No automatic run from here: the app already schedules one when idle, and a
   // second on every visit to this screen would fight it.
-  const { running, results, error, refit } = useModelFit(user, adaptive, false);
+  const { running, results, error, refit } = useModelFit(user, profile?.kanjiba.adaptive ?? null, false);
 
-  const [buckets, setBuckets] = useState<CalibrationBucket[] | null>(null);
+  const [history, setHistory] = useState<LogRecord[] | null>(null);
+  // Each kind of review against its own model, and again when the profile arrives or a fit lands.
+  const buckets = useMemo(
+    () => history && mergeCalibrations(REVIEW_MODES.map((mode) => calibration(history.filter((r) => r.mode === mode), weightsFor(adaptive, mode)))),
+    [history, adaptive],
+  );
   const [reviews, setReviews] = useState<number | null>(null);
 
   /**
@@ -75,7 +80,7 @@ export function SchedulerPanel({ user }: { user: User }) {
       .then((history) => {
         if (!live) return;
         setReviews(history.length);
-        setBuckets(calibration(history, weightsFor(adaptive, 'vocab-reading')));
+        setHistory(history);
       })
       .catch((caught: unknown) => {
         console.error('[model] Could not read the review log.', caught);
@@ -85,8 +90,6 @@ export function SchedulerPanel({ user }: { user: User }) {
     return () => {
       live = false;
     };
-    // Re-reading on every model change would refetch the whole log each time a
-    // fit lands; the count and curve are a snapshot of when the screen opened.
   }, [user.uid]);
 
   return (

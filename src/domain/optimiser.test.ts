@@ -4,7 +4,10 @@ import {
   MIN_REVIEWS_TO_FIT,
   calibration,
   evaluate,
+  calibrationBias,
   fitWeights,
+  mergeCalibrations,
+  passesFor,
   type ReviewRecord,
 } from './optimiser';
 
@@ -201,5 +204,35 @@ describe('calibration', () => {
   it('drops empty bands rather than reporting zeroes', () => {
     const buckets = calibration(simulate({ items: 30, reps: 5, decayFactor: 1 }));
     expect(buckets.every((b) => b.count > 0)).toBe(true);
+  });
+});
+
+describe('a fit runs until it is done', () => {
+  it('ends close to a learner who remembers far better than the published weights say', () => {
+    const history = simulate({ items: 260, reps: 5, decayFactor: 0.1 });
+    const rough = fitWeights(history, DEFAULT_WEIGHTS, 3);
+    const full = fitWeights(history);
+    const off = (weights: readonly number[]) => Math.abs(calibrationBias(calibration(history, weights)));
+    expect(full.fittedLoss).toBeLessThanOrEqual(rough.fittedLoss);
+    expect(off(full.weights)).toBeLessThanOrEqual(off(rough.weights));
+    expect(off(full.weights)).toBeLessThan(0.04);
+  });
+
+  it('takes fewer passes over a long log', () => {
+    expect(passesFor(1_000)).toBe(40);
+    expect(passesFor(20_000)).toBe(3);
+    expect(passesFor(0)).toBe(40);
+  });
+});
+
+describe('several kinds of review as one curve', () => {
+  it('weighs each by how many reviews it holds', () => {
+    const merged = mergeCalibrations([
+      [{ band: 0.8, predicted: 0.8, actual: 1, count: 10 }],
+      [{ band: 0.8, predicted: 0.9, actual: 0.5, count: 30 }, { band: 0.1, predicted: 0.1, actual: 0, count: 5 }],
+    ]);
+    expect(merged.map((b) => b.band)).toEqual([0.1, 0.8]);
+    expect(merged[1]).toMatchObject({ count: 40, actual: 0.625 });
+    expect(merged[1]!.predicted).toBeCloseTo(0.875);
   });
 });

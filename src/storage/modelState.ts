@@ -35,7 +35,12 @@ export interface FittedModel {
   /** Reviews the fit was made from. */
   reviews: number;
   fittedAt: Timestamp | null;
+  /** Which way of fitting made it. Older than FIT_VERSION means it is due again, whatever the count. */
+  version: number;
 }
+
+/** 2: runs until nothing improves. Version 1 stopped after three passes, and often started over from the published weights. */
+export const FIT_VERSION = 2;
 
 /** Everything under `/users/{uid}.kanjiba.model`. */
 export type FittedModels = Partial<Record<ReviewMode, FittedModel>>;
@@ -68,6 +73,7 @@ export function toAdaptiveModel(kanjiba: Record<string, unknown> | undefined): A
       previousLoss: typeof entry['previousLoss'] === 'number' ? entry['previousLoss'] : Number.NaN,
       reviews: typeof entry['reviews'] === 'number' ? entry['reviews'] : 0,
       fittedAt: (entry['fittedAt'] ?? null) as Timestamp | null,
+      version: typeof entry['version'] === 'number' ? entry['version'] : 1,
     };
   }
 
@@ -122,6 +128,7 @@ export async function saveFittedModel(
             previousLoss: fit.previousLoss,
             reviews: fit.reviews,
             fittedAt: serverTimestamp(),
+            version: FIT_VERSION,
           },
         },
       },

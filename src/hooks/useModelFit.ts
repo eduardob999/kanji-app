@@ -3,7 +3,7 @@ import type { User } from 'firebase/auth';
 import { REVIEW_MODES, reviewModeLabel, type ReviewMode } from '../domain/modes';
 import type { FitResult } from '../domain/optimiser';
 import { loadReviewHistory } from '../storage/reviewLog';
-import { saveFittedModel, weightsFor, type AdaptiveModel } from '../storage/modelState';
+import { EMPTY_MODEL, FIT_VERSION, saveFittedModel, weightsFor, type AdaptiveModel } from '../storage/modelState';
 import { describeFailure } from '../domain/failure';
 
 /**
@@ -62,15 +62,20 @@ function whenIdle(run: () => void): () => void {
   return () => window.clearTimeout(handle);
 }
 
-export function useModelFit(user: User, adaptive: AdaptiveModel, auto = true): ModelFitState {
+/**
+ * `adaptive` is null until the profile has loaded, and nothing is fitted before then. It used to start from an empty model on
+ * every slow start, so a first rough fit from the published weights replaced whatever had been learnt since.
+ */
+export function useModelFit(user: User, adaptive: AdaptiveModel | null, auto = true): ModelFitState {
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<ModeFit[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   // The model is read inside the callback but must not retrigger the automatic
   // run — saving a fit changes it, which would otherwise loop.
-  const adaptiveRef = useRef(adaptive);
-  adaptiveRef.current = adaptive;
+  const adaptiveRef = useRef(adaptive ?? EMPTY_MODEL);
+  adaptiveRef.current = adaptive ?? EMPTY_MODEL;
+  const loaded = adaptive !== null;
 
   const inFlight = useRef(false);
 
@@ -89,7 +94,8 @@ export function useModelFit(user: User, adaptive: AdaptiveModel, auto = true): M
 
         for (const mode of REVIEW_MODES) {
           const history = await loadReviewHistory(user.uid, { mode });
-          const lastFitAt = model.models[mode]?.reviews ?? 0;
+          const last = model.models[mode];
+          const lastFitAt = last && last.version >= FIT_VERSION ? last.reviews : 0;
 
           // Nothing new worth refitting on. Reported rather than skipped
           // silently, so the Scheduler screen can say why.
@@ -138,11 +144,11 @@ export function useModelFit(user: User, adaptive: AdaptiveModel, auto = true): M
   );
 
   useEffect(() => {
-    if (!auto) return;
+    if (!auto || !loaded) return;
     return whenIdle(() => {
       void run(false);
     });
-  }, [auto, run]);
+  }, [auto, loaded, run]);
 
   const refit = useCallback(() => {
     void run(true);
