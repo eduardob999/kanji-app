@@ -123,7 +123,7 @@ export function BrowsePanel({ user }: { user: User }) {
             {filtered.length > RENDER_LIMIT ? `, showing the first ${RENDER_LIMIT}` : ''}
           </p>
 
-          <ul className="itemlist">
+          <ul className={`itemlist${type === 'kanji' ? ' itemlist--kanji' : ''}`}>
             {filtered.slice(0, RENDER_LIMIT).map((item) => {
               const due = nextDue(item.id, type, lookup);
               return (
