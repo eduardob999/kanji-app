@@ -23,6 +23,7 @@ import { finishSession, settleAbandonedSession, startSession } from '../storage/
 import { useJapaneseVoice } from '../hooks/useJapaneseVoice';
 import { useReviewStates } from '../hooks/useReviewStates';
 import { useUserProfile } from '../hooks/useUserProfile';
+import { insideNexo } from '../eco/inside';
 import { QuizFrame } from './QuizFrame';
 import { loadQuizSource } from './source';
 
@@ -305,6 +306,15 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
     // `lookup` changes on every snapshot; the count is a snapshot of when the
     // screen opened and should not flicker as writes land.
   }, [attempt, checking, statesReady, started, modes, speaking, user.uid]);
+
+  // Inside Nexo he already pressed Start there. Not once today's plan is met, and not when leaving a round by "Keep going".
+  const waiting = useRef(insideNexo());
+  const ready = counts !== null && caps !== null && !error && !caps.planMet && round > 0;
+  useEffect(() => {
+    if (!waiting.current || !ready) return;
+    waiting.current = false;
+    setStarted(true);
+  }, [ready]);
 
   const renderNote = (outcome: { offered: number; right: number; wrong: number }) => (
     <RationNote

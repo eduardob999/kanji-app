@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { User } from 'firebase/auth';
 import { App } from './App';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
+import { markInside } from './eco/inside';
 import { watchKeyboardInset, watchTabBar } from './viewport';
 import './eco/tokens.css';
 import './styles.css';
@@ -23,6 +24,7 @@ if (!container) {
  * on demand because it names every screen: a static import would put them all
  * back in the entry, which is what the shell splits out.
  */
+markInside();
 const root = createRoot(container);
 const show = (app: ReactNode) => root.render(<StrictMode>{app}</StrictMode>);
 
