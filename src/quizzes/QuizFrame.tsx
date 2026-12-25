@@ -147,7 +147,7 @@ export function QuizFrame({
   recapTitle,
   silent = false,
 }: QuizFrameProps) {
-  const { lookup, ready: statesReady, error: reviewError, entries, backlog } = useReviewStates(user);
+  const { lookup, ready: statesReady, slow, error: reviewError, entries, backlog } = useReviewStates(user);
   const { profile } = useUserProfile(user);
   const noteFor = useItemNotes(user);
   const inputMethod = profile?.kanjiba.inputMethod ?? DEFAULT_INPUT_METHOD;
@@ -636,7 +636,7 @@ export function QuizFrame({
   if (status === 'loading') {
     return (
       <section className="card">
-        <p className="card__body">Working out what is due…</p>
+        <p className="card__body" role="status">{slow ? 'Your progress has not arrived yet, and practising without it would overwrite it. This starts as soon as the connection answers.' : 'Working out what is due…'}</p>
       </section>
     );
   }

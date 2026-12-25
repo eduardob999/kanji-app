@@ -156,6 +156,16 @@ export const EMPTY_SNAPSHOT: ReviewSnapshot = {
   live: false,
 };
 
+/**
+ * Whether the progress is known: something was read, or the server itself said there is nothing.
+ *
+ * A phone with nothing stored answers "empty" on its own when the server is out of reach, through the listener too, and that
+ * is not an account that never studied. A grade given against it would replace a real memory with a first one.
+ */
+export function isKnown(snapshot: Pick<ReviewSnapshot, 'byMode' | 'fromCache' | 'live'>): boolean {
+  return snapshot.byMode.size > 0 || (snapshot.live && !snapshot.fromCache);
+}
+
 export function lookupReview(
   snapshot: ReviewSnapshot,
   mode: ReviewMode,

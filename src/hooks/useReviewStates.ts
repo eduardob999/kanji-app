@@ -4,6 +4,7 @@ import { Timestamp } from 'firebase/firestore';
 import {
   EMPTY_SNAPSHOT,
   backlogEntries,
+  isKnown,
   lookupReview,
   subscribeReviewStates,
   type ReviewSnapshot,
@@ -55,21 +56,22 @@ export interface ReviewStates {
    * offers the first words of N5 to someone who has answered them all, and
    * grading one of those answers writes a fresh schedule over a real memory.
    *
-   * Satisfied by whichever comes first: a snapshot from the live listener, a
-   * bootstrap that actually had something in it, a subscription error, or
-   * `SETTLE_MS` passing. The last is the offline-first escape hatch — a genuine
-   * cold start with no server reachable has nothing better coming, and an empty
-   * lookup is then the true answer rather than a premature one.
+   * Satisfied by an answer from the server or by anything stored on the phone,
+   * and by nothing else. Time passing used to count, and on a slow connection
+   * that is how a new phone graded over memories it had not read yet. An
+   * account with no history is told so by the server, once.
    */
   ready: boolean;
+  /** Still not known after a fair wait, so the screen says why instead of only waiting. */
+  slow: boolean;
   error: string | null;
 }
 
 /**
- * How long to wait for the listener before believing the cache.
+ * How long to wait for the listener before the screen says that it is waiting.
  *
- * Long enough for a round trip on a poor connection, short enough that a new
- * account offline is not left staring at a spinner. Only ever reached when the
+ * Long enough for a round trip on a poor connection, short enough that nobody
+ * is left staring at a spinner. Only ever reached when the
  * cache was cold *and* the listener has said nothing, which is the first launch
  * on a device and nothing else.
  */
@@ -197,8 +199,9 @@ export function useReviewStates(user: User): ReviewStates {
   const ready =
     previewing ||
     (!loading &&
-      (snapshot.live || snapshot.byMode.size > 0 || settled) &&
+      isKnown(snapshot) &&
       (bufferSetting !== undefined || settled));
+  const slow = !previewing && settled && !isKnown(snapshot);
 
   return useMemo(
     () => ({
@@ -211,8 +214,9 @@ export function useReviewStates(user: User): ReviewStates {
       plan,
       loading,
       ready,
+      slow,
       error,
     }),
-    [snapshot, lookup, rawLookup, backlog, entries, bufferSetting, plan, loading, ready, error, previewing],
+    [snapshot, lookup, rawLookup, backlog, entries, bufferSetting, plan, loading, ready, slow, error, previewing],
   );
 }
