@@ -136,3 +136,8 @@ body { font-family: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Rob
 
 /* A menu's own line sits on the picture, so it takes the text colour. */
 .menu__lead { color: var(--text); }
+
+/* The finger's area is larger than the drawing: these were about 30 px and a thumb needs about 44. */
+:where(.topbar__home, .crumbs__back) { position: relative; }
+.topbar__home::after { content: ""; position: absolute; inset: -8px; }
+.crumbs__back::after { content: ""; position: absolute; inset: -8px -4px; }
