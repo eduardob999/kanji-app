@@ -53,6 +53,11 @@ async function forCache(response, hash) {
   return new Response(await response.blob(), { status: 200, statusText: 'OK', headers });
 }
 
+/** This version's copy first, then one an earlier version left. */
+async function stored(request) {
+  return (await (await caches.open(CACHE_NAME)).match(request)) ?? caches.match(request);
+}
+
 /** Which contents a stored copy holds, for files whose name does not say. */
 const HASH_HEADER = 'X-Content-Hash';
 
@@ -110,9 +115,12 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const names = await caches.keys();
+      // A page opened before the update still asks for its own files, which the site no longer has, so the two versions
+      // before this one stay. Deleting them at once broke Chat on a phone that was open during an update (25 Dec 2026).
       await Promise.all(
         names
           .filter((name) => name.startsWith('kanjiba-shell-') && name !== CACHE_NAME)
+          .slice(0, -2)
           .map((name) => caches.delete(name)),
       );
 
@@ -163,7 +171,7 @@ async function handleNavigation(event) {
 
     return response;
   } catch {
-    const cached = (await caches.match(INDEX_URL)) ?? (await caches.match(request));
+    const cached = (await stored(INDEX_URL)) ?? (await stored(request));
 
     if (cached) return cached;
 
@@ -186,7 +194,7 @@ async function handleNavigation(event) {
 async function handleAsset(event) {
   const request = event.request;
 
-  const cached = await caches.match(request);
+  const cached = await stored(request);
   if (cached) return cached;
 
   // A miss falls through to the network, and a network failure propagates as it
