@@ -20,8 +20,8 @@ import { useReviewStates } from '../hooks/useReviewStates';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { AnswerInput } from '../input/AnswerInput';
 import { wrongScript, type WrongScript } from '../domain/answerCheck';
-import { recordReview, undoReview } from '../storage/reviewState';
-import { appendReview } from '../storage/reviewLog';
+import { intervalAfter, recordReview, undoReview } from '../storage/reviewState';
+import { appendReview, markUndone } from '../storage/reviewLog';
 import { forgetAnswer, rememberWrongAnswer } from '../storage/wrongAnswers';
 import { knownHistory } from '../storage/historyMemo';
 import { EMPTY_MODEL, saveFluency, weightsFor } from '../storage/modelState';
@@ -106,6 +106,8 @@ export interface QuizFrameProps {
    * nothing.
    */
   renderNote?: (outcome: { offered: number; right: number; wrong: number }) => ReactNode;
+  /** Another round was asked for. True when the screen has something else to show instead. */
+  onAgain?: () => boolean;
   /** Puts a missed question back in a few further on (`bringBack`). */
   returnMisses?: boolean;
   /** Shown first in the reveal after a miss. The sticking-points drill compares there. */
@@ -119,6 +121,8 @@ interface Verdict {
   correct: boolean;
   result: PracticeResult;
   intervalDays: number;
+  /** When it was given, which is also its name in the review log. */
+  at: Date;
   /** What was stored before this answer, so an undo can put it back. */
   previous: ItemReviewState | null;
   overridden: boolean;
@@ -142,6 +146,7 @@ export function QuizFrame({
   emptyBody = 'Everything in this mode is scheduled for later. Come back when something is due, or pick another mode.',
   onPlanned,
   onFinished,
+  onAgain,
   renderNote,
   returnMisses = false,
   renderMiss,
@@ -356,7 +361,8 @@ export function QuizFrame({
     (correct: boolean, given = '') => {
     if (!question || verdict) return;
 
-    const elapsedMs = Date.now() - askedAt.current;
+    const at = new Date();
+    const elapsedMs = at.getTime() - askedAt.current;
     // Graded against this learner's own response times once there are enough of
     // them, and against the static guesses until then.
     const result = gradeAnswer(
@@ -372,7 +378,7 @@ export function QuizFrame({
     // needed to replay this review when the weights are next fitted, and
     // neither can be reconstructed afterwards.
     const lastAt = previous?.lastReviewedAt?.toDate() ?? null;
-    const elapsedDays = lastAt ? Math.max(0, (Date.now() - lastAt.getTime()) / 86_400_000) : 0;
+    const elapsedDays = lastAt ? Math.max(0, (at.getTime() - lastAt.getTime()) / 86_400_000) : 0;
     const predictedRecall = previous?.stability
       ? retrievability(elapsedDays, previous.stability)
       : 1;
@@ -386,6 +392,7 @@ export function QuizFrame({
       elapsedDays,
       predictedRecall,
       responseMs: elapsedMs,
+      at,
     }).catch((error: unknown) => {
       // Losing a log entry costs a slightly worse fit months from now. Worth
       // reporting, not worth interrupting anyone over.
@@ -404,26 +411,20 @@ export function QuizFrame({
       });
     }
 
-    void recordReview(user.uid, {
+    const review = {
       mode: question.mode,
       level: question.level,
       itemId: question.item.id,
       result,
       current: previous,
       weights: weightsFor(adaptive, question.mode),
-    })
-      .then((stored) => {
-        setVerdict((current) =>
-          current && current.question === question
-            ? { ...current, intervalDays: stored.intervalDays ?? current.intervalDays }
-            : current,
-        );
-      })
-      .catch((error: unknown) => {
-        // Offline this promise simply stays pending; a rejection means the
-        // write genuinely failed, most likely on the security rules.
-        console.error('[firestore] Review did not reach the server.', error);
-      });
+      now: at,
+    };
+    void recordReview(user.uid, review).catch((error: unknown) => {
+      // Offline this promise simply stays pending; a rejection means the
+      // write genuinely failed, most likely on the security rules.
+      console.error('[firestore] Review did not reach the server.', error);
+    });
 
     if (!correct && given) rememberWrongAnswer(user.uid, question.mode, question.item.id, given);
 
@@ -437,7 +438,7 @@ export function QuizFrame({
      */
     playCue(correct ? 'correct' : 'wrong', { enabled: soundsOn, silent });
 
-    setVerdict({ question, correct, result, intervalDays: 0, previous, overridden: false, given });
+    setVerdict({ question, correct, result, intervalDays: intervalAfter(review), at, previous, overridden: false, given });
     setTally((current) => ({
       right: current.right + (correct ? 1 : 0),
       wrong: current.wrong + (correct ? 0 : 1),
@@ -560,18 +561,20 @@ export function QuizFrame({
     const softened = downgrade(verdict.result);
     if (softened === verdict.result) return;
 
-    void recordReview(user.uid, {
+    const review = {
       mode: verdict.question.mode,
       level: verdict.question.level,
       itemId: verdict.question.item.id,
       result: softened,
       current: verdict.previous,
       weights: weightsFor(adaptive, verdict.question.mode),
-    }).catch((error: unknown) => {
+      now: new Date(),
+    };
+    void recordReview(user.uid, review).catch((error: unknown) => {
       console.error('[firestore] Adjusted review did not reach the server.', error);
     });
 
-    setVerdict({ ...verdict, result: softened, overridden: true });
+    setVerdict({ ...verdict, result: softened, intervalDays: intervalAfter(review), overridden: true });
   }, [adaptive, user.uid, verdict]);
 
   /** Puts an answer back as if it had not been given, and asks it again. */
@@ -584,6 +587,9 @@ export function QuizFrame({
         previous: target.previous,
       }).catch((error: unknown) => {
         console.error('[firestore] Undo did not reach the server.', error);
+      });
+      void markUndone(user.uid, target.at.getTime(), target.question.item.id).catch((error: unknown) => {
+        console.error('[firestore] Undo did not reach the review log.', error);
       });
 
       if (!target.correct && target.given) {
@@ -723,7 +729,9 @@ export function QuizFrame({
             ? null
             : renderNote?.({ offered: queue.length, right: tally.right, wrong: tally.wrong })
         }
-        onAgain={() => start(null)}
+        onAgain={() => {
+          if (!onAgain?.()) start(null);
+        }}
         onDrill={() => start(missedOnce(results).map((r) => r.question))}
       />
     );

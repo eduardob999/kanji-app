@@ -18,6 +18,7 @@ import { bucketId, parseBucketId, type ReviewMode } from '../domain/modes';
 import { isLevel, type Level } from '../domain/items';
 import type { BacklogEntry } from '../domain/backlog';
 import type { ItemReviewState, PracticeResult } from '../domain/review';
+import { forgetOwnAnswer, ownAnswers, rememberOwnAnswer } from './ownAnswers';
 
 /**
  * Review state, at `/users/{uid}/reviews/{mode}:{level}`.
@@ -39,8 +40,8 @@ import type { ItemReviewState, PracticeResult } from '../domain/review';
  *   times the headroom, and the corpus is fixed.
  * - **Concurrent writes.** `setDoc(..., { merge: true })` deep-merges nested
  *   maps, so two devices grading *different* items in the same bucket both
- *   land. Only the same item on two devices at once is last-write-wins, and
- *   that is the correct answer anyway.
+ *   land. The same item on two devices is last-write-wins, and the last to
+ *   arrive can be the older answer; `restoreNewer` puts the newer one back.
  * - **Rules.** `firestore.rules` already scopes `/users/{uid}/{document=**}` to
  *   its owner, so subcollections needed no rules change.
  *
@@ -247,6 +248,7 @@ export function subscribeReviewStates(
     { includeMetadataChanges: true },
     (snapshot) => {
       livePublished = true;
+      if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) restoreNewer(uid, snapshot.docs);
       onChange({
         byMode: readBuckets(snapshot.docs),
         fromCache: snapshot.metadata.fromCache,
@@ -259,6 +261,35 @@ export function subscribeReviewStates(
       onError?.(error);
     },
   );
+}
+
+/**
+ * Puts back this device's answers that an older one, sent later, replaced.
+ *
+ * Reads nothing: the snapshot is the one the app already listens to. Writes
+ * only an entry strictly newer than the account's, so two devices settle. An
+ * item the account no longer has stays gone.
+ */
+function restoreNewer(uid: string, docs: { id: string; data: () => DocumentData | undefined }[]): void {
+  const mine = ownAnswers(uid);
+  if (mine.length === 0) return;
+  const byId = new Map(docs.map((d) => [d.id, d.data()?.['items'] as Record<string, unknown> | undefined]));
+  const lost = new Map<string, Record<string, unknown>>();
+  for (const { bucket, itemId, state } of mine) {
+    const stored = byId.get(bucket)?.[itemId];
+    if (!isCompactReview(stored) || stored.last >= state.last) continue;
+    lost.set(bucket, {
+      ...lost.get(bucket),
+      [itemId]: stored.parked ? { ...state, parked: deleteField(), od: deleteField() } : state,
+    });
+  }
+  lost.forEach((items, id) => {
+    setDoc(
+      doc(db, USERS_COLLECTION, uid, REVIEWS_SUBCOLLECTION, id),
+      { items, updatedAt: serverTimestamp() },
+      { merge: true },
+    ).catch((error: unknown) => console.warn('[firestore] Newer answers were not put back.', error));
+  });
 }
 
 /**
@@ -311,23 +342,9 @@ export interface RecordReviewInput {
   now?: Date;
 }
 
-/**
- * Applies one graded answer and writes the new schedule.
- *
- * **Do not await this for UI purposes.** Offline, Firestore applies the write
- * to the local cache at once but leaves the returned promise pending until the
- * server acknowledges it — potentially for hours. Fire it, catch failures, and
- * let `subscribeReviewStates` drive the interface.
- *
- * Returns what was stored, so an undo can put back exactly what was there.
- */
-export async function recordReview(
-  uid: string,
-  input: RecordReviewInput,
-): Promise<ItemReviewState> {
-  const now = input.now ?? new Date();
+/** What one graded answer makes of an item. Pure, so the screen need not wait for the write to say when it is back. */
+function schedule(input: RecordReviewInput, now: Date): CompactReview {
   const current = input.current;
-
   const update = scheduleNext(
     {
       ...(current?.stability !== undefined ? { stability: current.stability } : {}),
@@ -342,7 +359,7 @@ export async function recordReview(
     input.weights,
   );
 
-  const compact: CompactReview = {
+  return {
     s: update.stability,
     d: update.difficulty,
     r: update.reps,
@@ -357,6 +374,30 @@ export async function recordReview(
     p: update.predictedRecall,
     g: input.result,
   };
+}
+
+/** Days until the item comes back, given this answer. */
+export function intervalAfter(input: RecordReviewInput): number {
+  return schedule(input, input.now ?? new Date()).i;
+}
+
+/**
+ * Applies one graded answer and writes the new schedule.
+ *
+ * **Do not await this for UI purposes.** Offline, Firestore applies the write
+ * to the local cache at once but leaves the returned promise pending until the
+ * server acknowledges it — potentially for hours. Fire it, catch failures, and
+ * let `subscribeReviewStates` drive the interface.
+ *
+ * Returns what was stored, so an undo can put back exactly what was there.
+ */
+export async function recordReview(
+  uid: string,
+  input: RecordReviewInput,
+): Promise<ItemReviewState> {
+  const current = input.current;
+  const compact = schedule(input, input.now ?? new Date());
+  rememberOwnAnswer(uid, { bucket: bucketId(input.mode, input.level), itemId: input.itemId, state: compact });
 
   // A parked item answered is no longer parked. Set-with-merge keeps fields
   // it is not given, so the flag has to be removed by name.
@@ -412,6 +453,7 @@ export interface UndoReviewInput {
  */
 export async function undoReview(uid: string, input: UndoReviewInput): Promise<void> {
   const { previous } = input;
+  forgetOwnAnswer(uid, bucketId(input.mode, input.level), input.itemId);
 
   if (!previous) {
     await writeBucketEntry(uid, input.mode, input.level, input.itemId, deleteField());

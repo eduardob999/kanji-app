@@ -15,7 +15,7 @@ import type { QuizMode, ReviewMode } from '../domain/modes';
 import type { PracticeResult } from '../domain/review';
 import type { ReviewRecord } from '../domain/optimiser';
 import type { AnswerRecord } from '../domain/studyStats';
-import { rememberAnswer, rememberHistory } from './historyMemo';
+import { forgetAnswerAt, rememberAnswer, rememberHistory } from './historyMemo';
 import { dayKey } from '../domain/days';
 import { isPreview, previewHistory } from '../preview/fixtures';
 
@@ -125,6 +125,28 @@ export async function appendReview(uid: string, event: ReviewEvent): Promise<voi
   );
 }
 
+/**
+ * Marks an answer as undone: its time joins the day's `undone` list, and
+ * readers leave that entry out. The entry itself stays, because the log is
+ * only ever added to. A version from before this still counts it.
+ */
+export async function markUndone(uid: string, at: number, itemId: string): Promise<void> {
+  forgetAnswerAt(uid, at, itemId);
+  await setDoc(
+    doc(db, USERS_COLLECTION, uid, LOG_SUBCOLLECTION, dayKey(new Date(at))),
+    { undone: arrayUnion(at) },
+    { merge: true },
+  );
+}
+
+/** One day's answers, without the undone ones. */
+export function dayEntries(data: DocumentData | undefined): LoggedReview[] {
+  const entries: unknown = data?.['entries'];
+  if (!Array.isArray(entries)) return [];
+  const undone = new Set<unknown>(Array.isArray(data?.['undone']) ? data['undone'] : []);
+  return entries.filter(isLoggedReview).filter((entry) => !undone.has(entry.t));
+}
+
 function isLoggedReview(value: unknown): value is LoggedReview {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
@@ -212,11 +234,7 @@ export async function loadReviewHistory(
   const records: LogRecord[] = [];
 
   for (const day of snapshot.docs) {
-    const entries = (day.data() as DocumentData)['entries'];
-    if (!Array.isArray(entries)) continue;
-
-    for (const entry of entries) {
-      if (!isLoggedReview(entry)) continue;
+    for (const entry of dayEntries(day.data())) {
       if (options.mode && entry.m !== options.mode) continue;
 
       records.push({
@@ -256,8 +274,7 @@ export async function countReviews(uid: string, sinceDays = 730): Promise<number
 
   let total = 0;
   for (const day of snapshot.docs) {
-    const entries = (day.data() as DocumentData)['entries'];
-    if (Array.isArray(entries)) total += entries.length;
+    total += dayEntries(day.data()).length;
   }
   return total;
 }

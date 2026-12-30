@@ -22,6 +22,7 @@ import {
 import { planFor, type EcoAppPlan, type EcoStudyPlan } from '../eco/contract';
 import { isPreview, previewBacklog, previewEntries, previewLookup, previewPlan } from '../preview/fixtures';
 import { describeFailure } from '../domain/failure';
+import { useToday } from './useToday';
 
 export interface ReviewStates {
   snapshot: ReviewSnapshot;
@@ -90,6 +91,8 @@ export function useReviewStates(user: User): ReviewStates {
   const [settled, setSettled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bufferSetting, setBufferSetting] = useState<BufferSetting | undefined>(undefined);
+  // Yesterday's plan and yesterday's releases end with the day, on a screen left open too.
+  const today = useToday();
   const [studyPlan, setStudyPlan] = useState<EcoStudyPlan | null>(null);
 
   /*
@@ -166,7 +169,8 @@ export function useReviewStates(user: User): ReviewStates {
 
   const plan = useMemo(
     () => (previewing ? previewPlan() : planFor(studyPlan, 'kanjiba', Date.now())),
-    [previewing, studyPlan],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [previewing, studyPlan, today],
   );
 
   const backlog = useMemo<BacklogView | null>(() => {
@@ -178,7 +182,8 @@ export function useReviewStates(user: User): ReviewStates {
       { plan: plan?.maxItems ?? null, fallback: fallbackCapacity(entries) },
       new Date(),
     );
-  }, [bufferSetting, entries, plan, previewing]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bufferSetting, entries, plan, previewing, today]);
 
   const lookup = useCallback<ReviewLookup>(
     (mode, itemId) => {

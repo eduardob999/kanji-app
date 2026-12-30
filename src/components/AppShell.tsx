@@ -158,8 +158,16 @@ export function AppShell({ user }: AppShellProps) {
 
   return (
     <div className="screen">
-      <a className="skiplink" href="#main">
-        Skip to the questions
+      {/* The hash is where he is in the app, so following the link would leave this screen. */}
+      <a
+        className="skiplink"
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
+      >
+        Skip to the content
       </a>
 
       <header className="topbar">

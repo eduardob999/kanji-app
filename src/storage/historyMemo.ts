@@ -20,6 +20,11 @@ export function rememberAnswer(uid: string, record: AnswerRecord): void {
   if (known?.uid === uid) known.records.push(record);
 }
 
+/** An undone answer. */
+export function forgetAnswerAt(uid: string, at: number, itemId: string): void {
+  if (known?.uid === uid) known.records = known.records.filter((r) => r.at !== at || r.itemId !== itemId);
+}
+
 export function knownHistory(uid: string): readonly AnswerRecord[] | null {
   return known?.uid === uid ? known.records : null;
 }

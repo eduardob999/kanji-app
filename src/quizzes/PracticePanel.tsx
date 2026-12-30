@@ -22,6 +22,7 @@ import { loadReviewHistory } from '../storage/reviewLog';
 import { finishSession, settleAbandonedSession, startSession } from '../storage/userState';
 import { useJapaneseVoice } from '../hooks/useJapaneseVoice';
 import { useReviewStates } from '../hooks/useReviewStates';
+import { useToday } from '../hooks/useToday';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { insideNexo } from '../eco/inside';
 import { QuizFrame } from './QuizFrame';
@@ -82,6 +83,8 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
   const [error, setError] = useState<string | null>(null);
   /** Bumped by "Try again", which is the only thing that re-runs the load. */
   const [attempt, setAttempt] = useState(0);
+  /** Left open overnight, the counts and what is done today are worked out again. */
+  const today = useToday();
 
   const modes = speaking ? WITH_VOICE : WITHOUT_VOICE;
 
@@ -206,9 +209,15 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
     });
   }, [user.uid]);
 
+  /** The ration this round was asked under. Finishing writes the next one, and the recap names both. */
+  const rationBefore = useRef<{ appetite: number | undefined } | null>(null);
+
   const onFinished = useCallback(
     (outcome: { offered: number; answered: number; right: number }) => {
       const scored = { ...outcome, offered: askedFor.current, finished: true };
+      rationBefore.current = { appetite };
+      // The next round is sized by what is left of today, this one included.
+      setHistoryStats((stats) => stats && { ...stats, doneToday: stats.doneToday + outcome.answered });
       void finishSession(user.uid, scored, nextAppetite(appetite, scored)).catch(
         (caught: unknown) => {
           console.error('[firestore] Could not record the end of the session.', caught);
@@ -236,6 +245,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
   const buildQueue = useCallback(
     (candidates: readonly Candidate[], states: ReviewLookup, now: Date) => {
       const { caps: current, roundSize: size } = capsRef.current;
+      rationBefore.current = null;
       const queue = buildPracticeQueue(candidates, states, now, {
         roundSize: size,
         ...(current
@@ -247,6 +257,13 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
     },
     [],
   );
+
+  /** Today's plan met by the round just finished: back to the screen that says so. */
+  const onAgain = useCallback(() => {
+    if (!capsRef.current.caps?.planMet) return false;
+    setStarted(false);
+    return true;
+  }, []);
 
   // The summary. Loads the same source the session will use: everything caches,
   // so starting costs nothing more.
@@ -305,7 +322,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
     };
     // `lookup` changes on every snapshot; the count is a snapshot of when the
     // screen opened and should not flicker as writes land.
-  }, [attempt, checking, statesReady, started, modes, speaking, user.uid]);
+  }, [attempt, checking, statesReady, started, modes, speaking, today, user.uid]);
 
   // Inside Nexo he already pressed Start there. Not once today's plan is met, and not when leaving a round by "Keep going".
   const waiting = useRef(insideNexo());
@@ -316,13 +333,10 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
     setStarted(true);
   }, [ready]);
 
-  const renderNote = (outcome: { offered: number; right: number; wrong: number }) => (
-    <RationNote
-      {...outcome}
-      askedFor={askedFor.current}
-      {...(appetite === undefined ? {} : { appetite })}
-    />
-  );
+  const renderNote = (outcome: { offered: number; right: number; wrong: number }) => {
+    const was = rationBefore.current ? rationBefore.current.appetite : appetite;
+    return <RationNote {...outcome} askedFor={askedFor.current} {...(was === undefined ? {} : { appetite: was })} />;
+  };
 
   /** One quiet line, and only when there is something behind it. */
   const fixLink =
@@ -340,6 +354,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
         buildQueue={buildQueue}
         onPlanned={onPlanned}
         onFinished={onFinished}
+        onAgain={onAgain}
         renderNote={renderNote}
         silent={silent}
         emptyTitle="Nothing to ask"
