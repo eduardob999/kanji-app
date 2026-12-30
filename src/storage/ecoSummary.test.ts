@@ -23,6 +23,16 @@ vi.mock('../firebase', () => ({ db: {} }));
 const { rememberHistory } = await import('./historyMemo');
 const { maybeWriteEcoSummary, shouldWriteEco, ecoItemsFromBuckets, ECO_THROTTLE_MS } = await import('./ecoSummary');
 
+/** Recent Node has a localStorage of its own and older ones, such as the deploy's, have none. */
+const freshStorage = () => {
+  const m = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+  });
+};
+
 const HOUR = 3_600_000;
 const now = Date.now();
 const bucket = (items: Record<string, unknown>) => ({ data: () => ({ items }) });
@@ -30,7 +40,7 @@ const bucket = (items: Record<string, unknown>) => ({ data: () => ({ items }) })
 describe('eco summary writer', () => {
   beforeEach(() => {
     for (const fn of Object.values(sdk)) fn.mockClear();
-    localStorage.clear?.();
+    freshStorage();
   });
 
   it('reads only the local cache, writes users/{uid}/eco/kanjiba, and makes no server read', async () => {
@@ -71,7 +81,7 @@ describe('eco summary writer', () => {
 
 describe('eco summary writer with the backlog buffer', () => {
   it('reports the buffered day from cached state alone', async () => {
-    localStorage.clear?.();
+    freshStorage();
     const DAY = 24 * HOUR;
     const items: Record<string, unknown> = {};
     for (let k = 0; k < 400; k += 1) items[`k${k}`] = { s: 5, d: 5, i: 5, due: now - 10 * DAY, last: now - 15 * DAY, r: 3 };
