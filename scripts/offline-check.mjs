@@ -46,7 +46,7 @@ import { spawn } from 'node:child_process';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.OFFLINE_PORT ?? 4183);
 const BASE = `http://localhost:${PORT}`;
-const EXECUTABLE = resolve(homedir(), '.cache/ms-playwright/chromium-1148/chrome-linux/chrome');
+const EXECUTABLE = process.env.CHROME ?? resolve(homedir(), '.cache/ms-playwright/chromium-1148/chrome-linux/chrome');
 
 /** Its own server, so it can be taken away again. */
 async function serve() {
@@ -119,6 +119,12 @@ const context = await browser.newContext({ viewport: { width: 390, height: 844 }
 const page = await context.newPage();
 
 console.log(`Precache manifest: ${manifest.precache.length} entries, version ${manifest.version}`);
+
+// Two versions from before, and another app's cache on the same origin, for the clean-up check below.
+await page.goto(`${BASE}/manifest.webmanifest`);
+await page.evaluate(async () => {
+  for (const name of ['kanjiba-shell-older', 'kanjiba-shell-old', 'nexo-shell-other']) await caches.open(name);
+});
 
 // 1. First visit, online: the service worker installs and fills its cache.
 await page.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: 30_000 });
@@ -206,9 +212,14 @@ try {
     });
 
     note(after.active === 'activated' && !after.waiting, 'applying it hands over', after.active ?? '');
-    // Activation drops every cache but its own; a version that accumulated one
-    // per deploy would fill a phone quietly.
-    note(after.names.length === 1, 'and drops the old cache', after.names.join(', '));
+    // A page still open on the version before asks for that version's files, so two are kept. More would fill a phone quietly.
+    const own = after.names.filter((name) => name.startsWith('kanjiba-shell-'));
+    note(
+      own.length === 3 && !own.includes('kanjiba-shell-older'),
+      'and keeps the two versions before it, no more',
+      own.join(', '),
+    );
+    note(after.names.includes('nexo-shell-other'), 'and leaves other apps’ caches alone');
   }
 } finally {
   writeFileSync(workerPath, original);
@@ -228,8 +239,8 @@ await page.waitForTimeout(2_000);
  * runtime path, and nothing had ever checked it.
  *
  * Primed *after* the update phase on purpose, and the reason is worth knowing
- * rather than working around: activating a new worker drops every cache but
- * its own, so a deploy costs anyone using handwriting that 1.6 MB again. That
+ * rather than working around: a new version starts a cache of its own, so a
+ * deploy costs anyone using handwriting that 1.6 MB again. That
  * is the correct trade for an asset with no fingerprint in its name — the
  * alternative is serving yesterday's stroke data after a build that changed it,
  * which this one did for 41 characters — but it is a real cost and it belongs

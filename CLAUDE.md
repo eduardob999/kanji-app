@@ -24,12 +24,16 @@ Run these instead of checking by eye.
 
 ```bash
 npm run dev        # generates src/firebaseConfig.ts and public/decks/ first
-npm test           # vitest: 41 files, 512 tests, about 3 seconds
+npm test           # vitest, about 3 seconds; needs public/decks/, which dev and build generate
 npm run typecheck  # tsc --noEmit under strict + noUncheckedIndexedAccess
 npm run build      # typecheck, then vite build, then the service worker manifest
 npm run ui         # needs `npm run dev` running in another shell
 npm run offline    # needs `npm run build` first; starts and stops its own server
+npm run keys       # a typed round: Enter, focus (the phone's keyboard), wrong keyboard mode
 ```
+
+Tests, `offline` and `keys` also run in the deploy workflow, before anything is
+published.
 
 `npm test` is fast enough that there is no reason to run a subset. It covers the
 whole of `src/domain/`: FSRS, grading, the session planner, pacing, fluency,

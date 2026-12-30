@@ -3,9 +3,11 @@ import {
   expandReadings,
   isAnyReadingCorrect,
   isReadingCorrect,
+  isWordCorrect,
   isWritingCorrect,
   normalise,
   toHiragana,
+  wrongScript,
 } from './answerCheck';
 
 /**
@@ -142,5 +144,60 @@ describe('isWritingCorrect', () => {
 
   it('rejects an empty answer', () => {
     expect(isWritingCorrect('', '毎月')).toBe(false);
+  });
+});
+
+describe('a word the lists hold in two spellings', () => {
+  it('takes either, whichever was asked', () => {
+    expect(isWordCorrect('終わる', '終る', 'おわる')).toBe(true);
+    expect(isWordCorrect('終る', '終わる', 'おわる')).toBe(true);
+    expect(isWordCorrect('受取', '受け取り', 'うけとり')).toBe(true);
+  });
+
+  it('takes the usual spelling for an odd entry, and not the odd one for the usual', () => {
+    expect(isWordCorrect('明るい', '明い', 'あかるい')).toBe(true);
+    expect(isWordCorrect('明い', '明るい', 'あかるい')).toBe(false);
+    expect(isWordCorrect('上がる', '上る', 'あがる')).toBe(true);
+    expect(isWordCorrect('上る', '上がる', 'あがる')).toBe(false);
+  });
+
+  it('takes nothing else', () => {
+    // のぼる is another word, though the entry is written the same.
+    expect(isWordCorrect('上がる', '上る', 'のぼる')).toBe(false);
+    // Different words that share a reading and a kanji.
+    expect(isWordCorrect('後', '後ろ', 'うしろ')).toBe(false);
+    expect(isWordCorrect('御手洗い', '御手洗', 'おてあらい')).toBe(false);
+    expect(isWordCorrect('終える', '終わる', 'おわる')).toBe(false);
+    expect(isWordCorrect('変わる', '代わる', 'かわる')).toBe(false);
+    expect(isWordCorrect('見る', '見', 'み')).toBe(false);
+  });
+});
+
+describe('typed in the wrong keyboard mode', () => {
+  it('reads half-width kana and a stray full stop as what they are', () => {
+    expect(isReadingCorrect('ﾏｲｹﾞﾂ', 'まいげつ')).toBe(true);
+    expect(isReadingCorrect('まいげつ。', 'まいげつ')).toBe(true);
+    expect(isReadingCorrect('ﾏｲｹﾂ', 'まいげつ')).toBe(false);
+    expect(isWritingCorrect('毎月。', '毎月')).toBe(true);
+    expect(isWritingCorrect('毎日。', '毎月')).toBe(false);
+  });
+
+  it('holds back what cannot be an answer, right or wrong', () => {
+    for (const typed of ['maigetsu', 'zzz', 'まいげt', 'ｍａｉ', '毎月', '図書館']) {
+      expect(wrongScript(typed, 'まいげつ')).toBe('kana');
+    }
+    for (const typed of ['owaru', 'おわる', 'オワル', '終wa', 'たべる']) {
+      expect(wrongScript(typed, '終る')).toBe('kanji');
+    }
+  });
+
+  it('marks a real attempt, however wrong', () => {
+    for (const typed of ['まいつき', 'マイゲツ', 'ﾏｲｹﾞﾂ', 'まいげつ。', 'ー']) {
+      expect(wrongScript(typed, 'まいげつ')).toBeNull();
+    }
+    for (const typed of ['終わる', '閉める', '誤', '々']) {
+      expect(wrongScript(typed, '終る')).toBeNull();
+    }
+    expect(wrongScript('  ', 'まいげつ')).toBeNull();
   });
 });

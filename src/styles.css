@@ -1646,6 +1646,15 @@ code {
   padding: 13px;
 }
 
+/* An answer typed in the wrong keyboard mode, held back unmarked. */
+.quiz__held {
+  margin: 0;
+  text-align: center;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 /*
  * Check and the way out of a question, on one row.
  *

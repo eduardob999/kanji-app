@@ -1,5 +1,6 @@
 import { isKanjiItem, type StudyItem } from './items';
 import type { QuizMode } from './modes';
+import { otherSpelling } from './spellings';
 
 /**
  * Plausible wrong answers, for multiple choice.
@@ -91,6 +92,9 @@ export function buildChoices(
   if (!correct) return [];
 
   const seen = new Set([correct]);
+  // The other spelling is right too, so it cannot be one of the wrong options.
+  const other = quiz === 'vocab-reading' || isKanjiItem(item) ? null : otherSpelling(item.word, item.reading);
+  if (other) seen.add(other);
   const scored: Scored[] = [];
 
   pool.forEach((candidate, order) => {

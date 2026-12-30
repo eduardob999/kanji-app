@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
 import { DEFAULT_INPUT_METHOD } from '../domain/inputMethod';
 import { gradeAnswer, gradeLabel, downgrade } from '../domain/grading';
@@ -19,6 +19,7 @@ import { useFitToBox } from '../hooks/useFitToBox';
 import { useReviewStates } from '../hooks/useReviewStates';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { AnswerInput } from '../input/AnswerInput';
+import { wrongScript, type WrongScript } from '../domain/answerCheck';
 import { recordReview, undoReview } from '../storage/reviewState';
 import { appendReview } from '../storage/reviewLog';
 import { forgetAnswer, rememberWrongAnswer } from '../storage/wrongAnswers';
@@ -206,6 +207,10 @@ export function QuizFrame({
    */
   const [copy, setCopy] = useState('');
   const [copyAttempts, setCopyAttempts] = useState(0);
+  /** Typed in the wrong keyboard mode, so held back rather than marked. Cleared by the next keystroke. */
+  const [held, setHeld] = useState<WrongScript | null>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
   const [corrected, setCorrected] = useState(false);
   const [canSkipCopy, setCanSkipCopy] = useState(false);
 
@@ -454,6 +459,14 @@ export function QuizFrame({
       const active = definitions?.[question.quiz];
       if (!active) return;
 
+      // Not for a chosen option, which was never typed.
+      const script = given === undefined ? wrongScript(trimmed, active.answerOf(question.item)) : null;
+      if (script) {
+        setHeld(script);
+        fieldRef.current?.querySelector('input')?.select();
+        return;
+      }
+
       resolve(active.check(trimmed, question.item), trimmed);
     },
     [answer, definitions, question, resolve, verdict],
@@ -479,6 +492,7 @@ export function QuizFrame({
     setCopyAttempts(0);
     setCorrected(false);
     setCanSkipCopy(false);
+    setHeld(null);
   }, []);
 
   /**
@@ -500,7 +514,15 @@ export function QuizFrame({
       const trimmed = (given ?? copy).trim();
       if (!trimmed) return;
 
-      if (definitions[question.quiz].check(trimmed, question.item)) {
+      const active = definitions[question.quiz];
+      const script = given === undefined ? wrongScript(trimmed, active.answerOf(question.item)) : null;
+      if (script) {
+        setHeld(script);
+        fieldRef.current?.querySelector('input')?.select();
+        return;
+      }
+
+      if (active.check(trimmed, question.item)) {
         setCorrected(true);
         return;
       }
@@ -633,6 +655,17 @@ export function QuizFrame({
     return () => window.clearTimeout(timer);
   }, [stuck]);
 
+  /*
+   * Enter goes on once the answer is marked. A typed answer keeps the field, and
+   * with it the phone's keyboard; the other methods have no field, so the focus
+   * goes to Next.
+   */
+  const settled = verdict !== null && !stuck;
+  useEffect(() => {
+    if (inputMethod === 'keyboard') fieldRef.current?.querySelector('input')?.focus({ preventScroll: true });
+    else if (settled) nextRef.current?.focus({ preventScroll: true });
+  }, [index, inputMethod, settled, stuck]);
+
   if (status === 'loading') {
     return (
       <section className="card">
@@ -759,7 +792,6 @@ export function QuizFrame({
         <>
           <p
             className={`verdict ${verdict.correct ? 'verdict--hit' : 'verdict--wrong'}`}
-            role="status"
           >
             {verdict.correct
               ? 'Correct'
@@ -784,128 +816,141 @@ export function QuizFrame({
             {definition.renderReveal(question.item, question)}
             {!verdict.correct ? definition.renderExamples?.(question.item) : null}
           </div>
+        </>
+      ) : null}
 
-          {stuck ? (
-            /*
-             * Write it once before moving on.
-             *
-             * Copying after a failed recall is the only rehearsal that miss was
-             * ever going to get, and it costs a moment that was dead anyway.
-             * The answer stays on screen throughout — this is copying, not a
-             * second attempt, and hiding it would just be asking the same
-             * question twice.
-             *
-             * The input is whatever the learner already uses, so nobody is
-             * asked for an IME they do not have: multiple choice re-presents
-             * the options and wants the right one, handwriting wants it drawn,
-             * which on a writing question is the whole exercise.
-             */
-            <div className="quiz__dock">
-              <p className="card__hint quiz__grade">
-                {gradeLabel(verdict.result)}
-                {verdict.intervalDays > 0
-                  ? `, back in ${describeInterval(verdict.intervalDays)}`
-                  : ''}
-              </p>
+      {/*
+        One dock for asking, copying and going on, with the field always in the
+        same place in it. React then keeps the same element throughout, so a
+        typed answer never loses the focus and the phone's keyboard stays up
+        from one question to the next. The buttons keep it too: a press that
+        took the focus would close the keyboard and move the button out from
+        under the finger before the click landed.
+      */}
+      <div className="quiz__dock">
+        {verdict ? (
+          <p className="card__hint quiz__grade">
+            {gradeLabel(verdict.result)}
+            {verdict.intervalDays > 0 ? `, back in ${describeInterval(verdict.intervalDays)}` : ''}
+          </p>
+        ) : null}
 
-              <p className="card__hint quiz__copyprompt">
-                Write it out once. That is what makes it stick.
-              </p>
+        {/*
+          Write it once before moving on.
 
-              <AnswerInput
-                method={inputMethod}
-                value={copy}
-                onChange={setCopy}
-                onSubmit={submitCopy}
-                disabled={false}
-                placeholder={definition.placeholder}
-                {...(inputMethod === 'choice'
-                  ? { choices: buildChoices(question.item, pool, question.quiz) }
-                  : {})}
-              />
+          Copying after a failed recall is the only rehearsal that miss was ever
+          going to get, and it costs a moment that was dead anyway. The answer
+          stays on screen throughout: this is copying, not a second attempt.
 
+          The input is whatever the learner already uses, so nobody is asked for
+          an IME they do not have: multiple choice re-presents the options and
+          wants the right one, handwriting wants it drawn, which on a writing
+          question is the whole exercise.
+        */}
+        {stuck ? (
+          <p className="card__hint quiz__copyprompt">
+            Write it out once. That is what makes it stick.
+          </p>
+        ) : null}
+
+        {!settled || inputMethod === 'keyboard' ? (
+          <div
+            className="quiz__field"
+            ref={fieldRef}
+            key={inputMethod === 'keyboard' ? 'field' : `${index}:${stuck ? 'copy' : 'ask'}`}
+          >
+            <AnswerInput
+              method={inputMethod}
+              value={stuck || corrected ? copy : answer}
+              onChange={(value) => {
+                if (settled) return;
+                setHeld(null);
+                (stuck ? setCopy : setAnswer)(value);
+              }}
+              onSubmit={settled ? () => next() : stuck ? submitCopy : submit}
+              disabled={false}
+              placeholder={definition.placeholder}
+              {...(inputMethod === 'choice'
+                ? { choices: buildChoices(question.item, pool, question.quiz) }
+                : {})}
+            />
+          </div>
+        ) : null}
+
+        <p className={held ? 'quiz__held' : 'visually-hidden'} role="status">
+          {held === 'kana'
+            ? 'Answer in kana. Not marked yet.'
+            : held === 'kanji'
+              ? 'Answer in kanji. Not marked yet.'
+              : verdict
+                ? verdict.correct
+                  ? 'Correct'
+                  : `Wrong. The answer is ${definition.answerOf(question.item)}`
+                : ''}
+        </p>
+
+        {stuck ? (
+          <button
+            type="button"
+            className="button button--primary button--block"
+            onPointerDown={keepFocus}
+            onClick={() => submitCopy()}
+            disabled={copy.trim() === ''}
+          >
+            Done
+          </button>
+        ) : null}
+
+        {settled ? (
+          <button
+            type="button"
+            ref={nextRef}
+            className="button button--primary button--block"
+            onPointerDown={keepFocus}
+            onClick={next}
+          >
+            Next
+          </button>
+        ) : null}
+
+        {verdict ? (
+          <div className="quiz__afterthoughts">
+            {stuck && copyAttempts > 0 ? (
+              <span className="quiz__copyhint" role="status">
+                Not quite. It is on screen above.
+              </span>
+            ) : null}
+            {stuck && (canSkipCopy || copyAttempts >= 2) ? (
               <button
                 type="button"
-                className="button button--primary button--block"
-                onClick={() => submitCopy()}
-                disabled={copy.trim() === ''}
+                className="button button--ghost button--small"
+                onPointerDown={keepFocus}
+                onClick={() => setCorrected(true)}
               >
-                Done
+                Skip this
               </button>
-
-              <div className="quiz__afterthoughts">
-                {copyAttempts > 0 ? (
-                  <span className="quiz__copyhint" role="status">
-                    Not quite. It is on screen above.
-                  </span>
-                ) : null}
-                {canSkipCopy || copyAttempts >= 2 ? (
-                  <button
-                    type="button"
-                    className="button button--ghost button--small"
-                    onClick={() => setCorrected(true)}
-                  >
-                    Skip this
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="button button--ghost button--small"
-                  // Keeps the focus, and with it the phone keyboard, where it
-                  // is: a blur here would drop the keyboard and move the
-                  // button out from under the finger before the click lands.
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={undo}
-                >
-                  Undo
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="quiz__dock">
-              <p className="card__hint quiz__grade">
-                {gradeLabel(verdict.result)}
-                {verdict.intervalDays > 0
-                  ? `, back in ${describeInterval(verdict.intervalDays)}`
-                  : ''}
-              </p>
-
-              <button type="button" className="button button--primary button--block" onClick={next}>
-                Next
+            ) : null}
+            {verdict.correct && !verdict.overridden && downgrade(verdict.result) !== verdict.result ? (
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onPointerDown={keepFocus}
+                onClick={softenGrade}
+              >
+                That was harder than it looked
               </button>
-
-              <div className="quiz__afterthoughts">
-                {verdict.correct && !verdict.overridden && downgrade(verdict.result) !== verdict.result ? (
-                  <button
-                    type="button"
-                    className="button button--ghost button--small"
-                    onClick={softenGrade}
-                  >
-                    That was harder than it looked
-                  </button>
-                ) : null}
-                <button type="button" className="button button--ghost button--small" onClick={undo}>
-                  Undo
-                </button>
-              </div>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="quiz__dock">
-          <AnswerInput
-            method={inputMethod}
-            value={answer}
-            onChange={setAnswer}
-            onSubmit={submit}
-            disabled={false}
-            placeholder={definition.placeholder}
-            {...(inputMethod === 'choice'
-              ? { choices: buildChoices(question.item, pool, question.quiz) }
-              : {})}
-          />
-
-          {/*
+            ) : null}
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onPointerDown={keepFocus}
+              onClick={undo}
+            >
+              Undo
+            </button>
+          </div>
+        ) : (
+          /*
            * The way out sits beside Check rather than under it.
            *
            * It is pressed once or twice a session and Check is pressed every
@@ -914,16 +959,14 @@ export function QuizFrame({
            * is answered by size, side and weight rather than by distance alone;
            * the argument is written out over `.quiz__actions` in the
            * stylesheet, next to the rule that does it.
-           */}
+           */
           <div className="quiz__actions">
             {previousAnswer ? (
               <button
                 type="button"
                 className="button button--ghost button--small"
                 aria-label="Undo the last answer"
-                // See the Undo in the correction step: the answer field keeps
-                // the focus, so the keyboard stays up through the undo.
-                onPointerDown={(event) => event.preventDefault()}
+                onPointerDown={keepFocus}
                 onClick={undoPrevious}
               >
                 Undo
@@ -932,6 +975,7 @@ export function QuizFrame({
             <button
               type="button"
               className="button button--ghost button--small"
+              onPointerDown={keepFocus}
               onClick={giveUp}
             >
               I don’t know
@@ -939,6 +983,7 @@ export function QuizFrame({
             <button
               type="button"
               className="button button--primary button--block"
+              onPointerDown={keepFocus}
               // Wrapped, not passed directly: submit's optional argument would
               // otherwise receive the click event as the answer.
               onClick={() => submit()}
@@ -947,8 +992,13 @@ export function QuizFrame({
               Check
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
+}
+
+/** Leaves the focus in the answer field, so the keyboard stays up. */
+function keepFocus(event: PointerEvent): void {
+  event.preventDefault();
 }

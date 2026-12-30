@@ -3,7 +3,10 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { isAnyReadingCorrect, isReadingCorrect, isWritingCorrect } from './answerCheck';
-import { isKanjiItem, type StudyItem } from './items';
+import { isKanjiItem, type StudyItem, type VocabItem } from './items';
+import { SAME_WORD, USUAL_SPELLING } from './spellings';
+import { buildChoices } from './distractors';
+import { isWordCorrect, wrongScript } from './answerCheck';
 
 /**
  * Invariants of the built decks, checked against the files that actually ship.
@@ -295,5 +298,53 @@ describe('questions that could not be answered', () => {
       return !meaning || !meaning.trim();
     });
     expect(blank).toEqual([]);
+  });
+});
+
+describe('words listed in two spellings', () => {
+  const words = vocab as VocabItem[];
+  const byId = new Map(words.map((item) => [item.id, item]));
+  const rows = [...SAME_WORD, ...USUAL_SPELLING];
+  const kanjiOf = (word: string) => word.replace(/[\u3041-\u3096]/g, '');
+
+  it('names two entries of the lists with the same reading and kanji, each once', () => {
+    for (const [reading, a, b] of rows) {
+      expect(byId.has(`${a}|${reading}`), `${a} ${reading}`).toBe(true);
+      expect(byId.has(`${b}|${reading}`), `${b} ${reading}`).toBe(true);
+      expect(kanjiOf(a)).toBe(kanjiOf(b));
+    }
+    const ids = rows.flatMap(([reading, a, b]) => [`${a}|${reading}`, `${b}|${reading}`]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('accepts exactly the listed pairs, over every pair of words with one reading', () => {
+    const listed = new Set([
+      ...SAME_WORD.flatMap(([r, a, b]) => [`${r}:${a}>${b}`, `${r}:${b}>${a}`]),
+      ...USUAL_SPELLING.map(([r, odd, usual]) => `${r}:${odd}>${usual}`),
+    ]);
+    const byReading = new Map<string, VocabItem[]>();
+    for (const item of words) byReading.set(item.reading, [...(byReading.get(item.reading) ?? []), item]);
+
+    const accepted = new Set<string>();
+    for (const [reading, group] of byReading) {
+      for (const asked of group) {
+        for (const typed of group) {
+          if (typed.word === asked.word) continue;
+          if (isWordCorrect(typed.word, asked.word, reading)) accepted.add(`${reading}:${asked.word}>${typed.word}`);
+        }
+      }
+    }
+    expect(accepted).toEqual(listed);
+  });
+
+  it('never offers the other spelling as a wrong option', () => {
+    for (const [reading, a, b] of rows) {
+      expect(buildChoices(byId.get(`${a}|${reading}`)!, words, 'fill-in')).not.toContain(b);
+    }
+  });
+
+  it('never holds back a right answer', () => {
+    expect(words.filter((w) => wrongScript(w.word, w.word) ?? wrongScript(w.reading, w.reading)).map((w) => w.id)).toEqual([]);
+    expect(kanji.filter((k) => isKanjiItem(k) && wrongScript(k.kanji, k.kanji)).map((k) => k.id)).toEqual([]);
   });
 });

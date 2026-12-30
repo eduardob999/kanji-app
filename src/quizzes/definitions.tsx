@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { isAnyReadingCorrect, isReadingCorrect, isWritingCorrect } from '../domain/answerCheck';
+import { isAnyReadingCorrect, isReadingCorrect, isWordCorrect, isWritingCorrect } from '../domain/answerCheck';
 import { examplesFor, type ExampleIndex } from '../domain/examples';
 import type { KanjiItem, StudyItem, VocabItem } from '../domain/items';
 import type { QuizMode } from '../domain/modes';
 import { blankOut, chooseSentence, markWord, pickExamples, type Sentence } from '../domain/sentences';
+import { otherSpelling } from '../domain/spellings';
 import type { PlannedQuestion } from '../domain/sessionPlanner';
 import { announcedSequence, speakSequence, stopSpeaking } from '../audio/speech';
 import { StrokeOrder, preloadStrokeOrder } from '../components/StrokeOrder';
@@ -76,6 +77,7 @@ const asVocab = (item: StudyItem): VocabItem => item as VocabItem;
 const asKanji = (item: StudyItem): KanjiItem => item as KanjiItem;
 
 function VocabReveal({ item }: { item: VocabItem }) {
+  const other = otherSpelling(item.word, item.reading);
   return (
     <dl className="datalist">
       <div className="datalist__row">
@@ -84,6 +86,12 @@ function VocabReveal({ item }: { item: VocabItem }) {
           {item.word}
         </dd>
       </div>
+      {other ? (
+        <div className="datalist__row">
+          <dt>Also written</dt>
+          <dd lang="ja">{other}</dd>
+        </div>
+      ) : null}
       <div className="datalist__row">
         <dt>Reading</dt>
         <dd lang="ja">{item.reading}</dd>
@@ -262,7 +270,7 @@ export function quizDefinitions(context: QuizContext): Record<QuizMode, QuizDefi
 
     'fill-in': {
       placeholder: 'Kanji, with any okurigana',
-      check: (input, item) => isWritingCorrect(input, asVocab(item).word),
+      check: (input, item) => isWordCorrect(input, asVocab(item).word, asVocab(item).reading),
       answerOf: (item) => asVocab(item).word,
       renderPrompt: ({ item, state }) => {
         const vocab = asVocab(item);
@@ -294,7 +302,7 @@ export function quizDefinitions(context: QuizContext): Record<QuizMode, QuizDefi
 
     audio: {
       placeholder: 'Kanji, with any okurigana',
-      check: (input, item) => isWritingCorrect(input, asVocab(item).word),
+      check: (input, item) => isWordCorrect(input, asVocab(item).word, asVocab(item).reading),
       answerOf: (item) => asVocab(item).word,
       renderPrompt: ({ item, state }, helpers) => {
         const vocab = asVocab(item);

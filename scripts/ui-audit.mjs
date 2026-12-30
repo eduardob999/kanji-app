@@ -342,10 +342,14 @@ const keyboardResizesContent = {
  * above-the-fold rules and keeps the ones that matter: nothing painted over by
  * the dock, and nothing clipped out of a box with no way to scroll to it.
  */
+/** A wrong answer in the script the question is answered in; the other script is held back, not marked. */
+const wrongAnswer = async (page) =>
+  /kana/.test((await page.getAttribute('.textinput--answer', 'placeholder')) ?? '') ? 'まちがい' : '誤り';
+
 const keyboardAfterMiss = {
   name: 'keyboard-after-miss',
   async reach(page, viewport) {
-    await page.fill('.textinput--answer', 'まちがい');
+    await page.fill('.textinput--answer', await wrongAnswer(page));
     await page.click('.quiz__dock .button--primary');
     await page.waitForSelector('.quiz__copyprompt', { timeout: 5_000 });
     await keyboardResizesContent.reach(page, viewport);
@@ -503,7 +507,7 @@ const STATES = {
     {
       name: 'miss',
       async reach(page) {
-        await page.fill('.textinput--answer', 'まちがい');
+        await page.fill('.textinput--answer', await wrongAnswer(page));
         await page.click('.quiz__dock .button--primary');
         await page.waitForSelector('.quiz__copyprompt', { timeout: 5_000 });
       },
@@ -560,7 +564,7 @@ const STATES = {
     {
       name: 'verdict',
       async reach(page) {
-        await page.fill('.textinput--answer', 'x');
+        await page.fill('.textinput--answer', '誤');
         await page.click('.button--block');
         await page.waitForSelector('.verdict', { timeout: 5_000 });
       },

@@ -43,7 +43,8 @@ export function KeyboardInput({ value, onChange, onSubmit, disabled, placeholder
         // Enter then means "accept this candidate", not "submit my answer".
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
           event.preventDefault();
-          onSubmit();
+          // Held down, it would answer this question and leave the next one.
+          if (!event.repeat) onSubmit();
         }
       }}
       autoComplete="off"

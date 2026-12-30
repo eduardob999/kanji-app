@@ -22,6 +22,8 @@
  * Pure, and the only module that decides right from wrong.
  */
 
+import { otherSpelling } from './spellings';
+
 /** The separators the corpus uses between alternative readings. */
 const READING_SEPARATORS = /[;/、・,]/;
 
@@ -61,9 +63,39 @@ export function normalise(raw: string): string {
   return raw.replace(/　/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Half-width kana and full-width letters to their ordinary forms, and a full
+ * stop or comma the keyboard left at the end dropped. How a key was set, never
+ * what was meant.
+ */
+export function tidyTyped(raw: string): string {
+  return normalise(raw.replace(/[\uff01-\uff9f]+/g, (run) => run.normalize('NFKC'))).replace(/[。、．，.,]+$/, '');
+}
+
 /** What a stored reading and a typed reading are compared as. */
 function comparable(raw: string): string {
-  return toHiragana(normalise(raw)).replace(/\./g, '');
+  return toHiragana(tidyTyped(raw)).replace(/\./g, '');
+}
+
+const KANA_ONLY = /^[\u3041-\u3096\u30a1-\u30fa\u30fc・.\s]+$/;
+const LATIN = /\p{Script=Latin}/u;
+const HAN = /\p{Script=Han}/u;
+
+export type WrongScript = 'kana' | 'kanji';
+
+/**
+ * Was this typed with the keyboard in the wrong mode?
+ *
+ * Says which script the answer is written in when the input cannot be an
+ * attempt at it: letters or kanji where the answer is kana, letters or kana
+ * alone where it holds kanji. It never says whether the word was right, so it
+ * gives nothing away, and it never applies to an answer that would be accepted.
+ */
+export function wrongScript(input: string, expected: string): WrongScript | null {
+  const typed = tidyTyped(input);
+  if (!typed) return null;
+  if (HAN.test(expected)) return LATIN.test(typed) || KANA_ONLY.test(typed) ? 'kanji' : null;
+  return LATIN.test(typed) || HAN.test(typed) ? 'kana' : null;
 }
 
 /**
@@ -132,6 +164,12 @@ export function isAnyReadingCorrect(input: string, readings: readonly string[]):
  * okurigana.
  */
 export function isWritingCorrect(input: string, expected: string): boolean {
-  const answer = normalise(input);
+  const answer = tidyTyped(input);
   return answer !== '' && answer === normalise(expected);
+}
+
+/** `isWritingCorrect` for a word, which the lists may also hold in a second spelling. */
+export function isWordCorrect(input: string, word: string, reading: string): boolean {
+  const other = otherSpelling(word, reading);
+  return isWritingCorrect(input, word) || (other !== null && isWritingCorrect(input, other));
 }

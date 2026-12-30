@@ -110,6 +110,20 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.MESSAGINGSENDERID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.APPID }}
 
+      # After the build, which generates files the tests read. A failure here
+      # stops the deploy.
+      # In his time zone, because a study day is the device's own day.
+      - run: npm test
+        env:
+          TZ: Asia/Tokyo
+      # In a real browser, on the build about to be published.
+      - run: npm run offline
+        env:
+          CHROME: /usr/bin/google-chrome
+      - run: npm run keys
+        env:
+          CHROME: /usr/bin/google-chrome
+
       # v5 pairs with deploy-pages@v5; it wraps upload-artifact@v7 internally.
       # Mixing an older artifact major with a newer deploy major does not work.
       - uses: actions/upload-pages-artifact@v5
