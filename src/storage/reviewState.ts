@@ -267,8 +267,11 @@ export function subscribeReviewStates(
  * Puts back this device's answers that an older one, sent later, replaced.
  *
  * Reads nothing: the snapshot is the one the app already listens to. Writes
- * only an entry strictly newer than the account's, so two devices settle. An
- * item the account no longer has stays gone.
+ * only an entry strictly newer than the account's, so two devices settle.
+ *
+ * An entry gone from a document that is still there was removed by an undo on
+ * a device that had not seen this answer, and is put back too. A document that
+ * is gone stays gone.
  */
 function restoreNewer(uid: string, docs: { id: string; data: () => DocumentData | undefined }[]): void {
   const mine = ownAnswers(uid);
@@ -276,11 +279,13 @@ function restoreNewer(uid: string, docs: { id: string; data: () => DocumentData 
   const byId = new Map(docs.map((d) => [d.id, d.data()?.['items'] as Record<string, unknown> | undefined]));
   const lost = new Map<string, Record<string, unknown>>();
   for (const { bucket, itemId, state } of mine) {
-    const stored = byId.get(bucket)?.[itemId];
-    if (!isCompactReview(stored) || stored.last >= state.last) continue;
+    const items = byId.get(bucket);
+    if (!items) continue;
+    const stored = items[itemId];
+    if (stored !== undefined && (!isCompactReview(stored) || stored.last >= state.last)) continue;
     lost.set(bucket, {
       ...lost.get(bucket),
-      [itemId]: stored.parked ? { ...state, parked: deleteField(), od: deleteField() } : state,
+      [itemId]: stored?.parked ? { ...state, parked: deleteField(), od: deleteField() } : state,
     });
   }
   lost.forEach((items, id) => {
@@ -397,7 +402,11 @@ export async function recordReview(
 ): Promise<ItemReviewState> {
   const current = input.current;
   const compact = schedule(input, input.now ?? new Date());
-  rememberOwnAnswer(uid, { bucket: bucketId(input.mode, input.level), itemId: input.itemId, state: compact });
+  rememberOwnAnswer(
+    uid,
+    { bucket: bucketId(input.mode, input.level), itemId: input.itemId, state: compact },
+    current?.lastReviewedAt?.toMillis(),
+  );
 
   // A parked item answered is no longer parked. Set-with-merge keeps fields
   // it is not given, so the flag has to be removed by name.

@@ -42,6 +42,20 @@ export interface DayCount {
 
 const localDay = (ms: number) => dayKey(new Date(ms));
 
+/** Answers given today, for sizing the next round. */
+export function answeredToday(records: readonly AnswerRecord[], now: Date): number {
+  const today = dayKey(now);
+  return records.filter((r) => localDay(r.at) === today).length;
+}
+
+/**
+ * The same just after a round. From the log when it is loaded, because of a round
+ * that crossed midnight only the answers after it are today's.
+ */
+export function answeredAfterRound(log: readonly AnswerRecord[] | null, before: number, answered: number, now: Date): number {
+  return log ? answeredToday(log, now) : before + answered;
+}
+
 /** The first answer to each memory on each day, oldest first. */
 function firstTries<T extends AnswerRecord>(
   records: readonly T[],

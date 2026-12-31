@@ -3,6 +3,7 @@ import type { BacklogEntry } from './backlog';
 import { dayKey, shiftDays } from './days';
 import {
   accuracyByQuiz,
+  answeredAfterRound,
   dailyCounts,
   duesFrom,
   forecastFrom,
@@ -143,5 +144,15 @@ describe('duesFrom', () => {
     const hidden = new Map([['kanji:b', 500]]);
     expect(duesFrom([entry('a'), entry('b'), entry('c', { parked: true })], hidden)).toEqual([100, 500]);
     expect(duesFrom([entry('b')], undefined)).toEqual([100]);
+  });
+});
+
+describe('today’s count after a round that crossed midnight', () => {
+  it('takes only the answers given after it', () => {
+    const at = (day: number, hour: number, minute: number) => new Date(2026, 11, day, hour, minute).getTime();
+    const log = [at(30, 23, 50), at(30, 23, 55), at(31, 0, 5)].map((t, i) => ({ itemId: `w${i}`, at: t, result: 'good' as const }));
+    const now = new Date(2026, 11, 31, 0, 6);
+    expect(answeredAfterRound(log, 80, 3, now)).toBe(1); // it was 83, and the new day's plan read as met
+    expect(answeredAfterRound(null, 80, 3, now)).toBe(83);
   });
 });

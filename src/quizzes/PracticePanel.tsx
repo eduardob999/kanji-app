@@ -17,7 +17,8 @@ import {
   type Pacing,
 } from '../domain/pacing';
 import { sessionCaps, shortDate, type Caps } from '../domain/backlog';
-import { dayKey } from '../domain/days';
+import { answeredAfterRound, answeredToday } from '../domain/studyStats';
+import { knownHistory } from '../storage/historyMemo';
 import { loadReviewHistory } from '../storage/reviewLog';
 import { finishSession, settleAbandonedSession, startSession } from '../storage/userState';
 import { useJapaneseVoice } from '../hooks/useJapaneseVoice';
@@ -217,7 +218,10 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
       const scored = { ...outcome, offered: askedFor.current, finished: true };
       rationBefore.current = { appetite };
       // The next round is sized by what is left of today, this one included.
-      setHistoryStats((stats) => stats && { ...stats, doneToday: stats.doneToday + outcome.answered });
+      const log = knownHistory(user.uid);
+      setHistoryStats(
+        (stats) => stats && { ...stats, doneToday: answeredAfterRound(log, stats.doneToday, outcome.answered, new Date()) },
+      );
       void finishSession(user.uid, scored, nextAppetite(appetite, scored)).catch(
         (caught: unknown) => {
           console.error('[firestore] Could not record the end of the session.', caught);
@@ -307,8 +311,7 @@ export function PracticePanel({ user, silent = false }: { user: User; silent?: b
         if (!live) return;
         const now = new Date();
         const { throughput, measured } = throughputFrom(history.map((r) => r.at), now);
-        const today = dayKey(now);
-        const doneToday = history.filter((r) => dayKey(new Date(r.at)) === today).length;
+        const doneToday = answeredToday(history, now);
         setHistoryStats({ throughput, measured, accuracy: accuracyFrom(history, now), doneToday });
       },
       (caught: unknown) => {

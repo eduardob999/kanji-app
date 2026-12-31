@@ -17,6 +17,8 @@ export interface OwnAnswer {
   itemId: string;
   /** The stored form, whose `last` is when it was answered. */
   state: { last: number };
+  /** This device's answer that `state` was worked out from: what stands again when `state` is undone. */
+  before?: { last: number };
 }
 
 type Stored = Record<string, OwnAnswer>;
@@ -45,12 +47,15 @@ export function ownAnswers(uid: string): OwnAnswer[] {
   return Object.values(read(uid)).filter((a) => typeof a?.state?.last === 'number');
 }
 
-export function rememberOwnAnswer(uid: string, answer: OwnAnswer): void {
+/** `basis` is when the item had last been answered, by anyone, as this answer saw it. */
+export function rememberOwnAnswer(uid: string, answer: OwnAnswer, basis?: number): void {
   const stored = read(uid);
   const key = slot(answer.bucket, answer.itemId);
+  // A lowered grade replaces the answer just given, so the one before that can be the basis too.
+  const before = [stored[key]?.state, stored[key]?.before].find((s) => s && s.last === basis);
   // Taken out and put back, so key order is the order they were answered in.
   delete stored[key];
-  stored[key] = answer;
+  stored[key] = before ? { ...answer, before } : answer;
   const keys = Object.keys(stored);
   const oldest = answer.state.last - KEEP_MS;
   keys.forEach((k, i) => {
@@ -59,9 +64,12 @@ export function rememberOwnAnswer(uid: string, answer: OwnAnswer): void {
   write(uid, stored);
 }
 
+/** An undone answer. The one before it is kept again, when it was this device's. */
 export function forgetOwnAnswer(uid: string, bucket: string, itemId: string): void {
   const stored = read(uid);
-  if (!(slot(bucket, itemId) in stored)) return;
+  const undone = stored[slot(bucket, itemId)];
+  if (!undone) return;
   delete stored[slot(bucket, itemId)];
+  if (undone.before) stored[slot(bucket, itemId)] = { bucket, itemId, state: undone.before };
   write(uid, stored);
 }
