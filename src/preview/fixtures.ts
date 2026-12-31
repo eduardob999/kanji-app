@@ -1,5 +1,6 @@
 import { Timestamp } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
+import { retrievability, reviewSkill, type FsrsState } from '../domain/fsrs';
 import type { ReviewRecord } from '../domain/optimiser';
 import type { AnswerRecord } from '../domain/studyStats';
 import { QUIZ_MODES, REVIEW_MODES, reviewModeFor } from '../domain/modes';
@@ -134,7 +135,8 @@ export const previewProfile: UserProfile = {
   createdAt: Timestamp.fromMillis(now - 40 * DAY),
   lastLoginAt: Timestamp.fromMillis(now),
   kanjiba: {
-    inputMethod: 'keyboard',
+    // `?input=handwriting` before the hash draws a whole question on the pad.
+    inputMethod: new URLSearchParams(globalThis.location?.search).get('input') === 'handwriting' ? 'handwriting' : 'keyboard',
     legacyScoresImportedAt: Timestamp.fromMillis(now - 30 * DAY),
     lastOpenedAt: Timestamp.fromMillis(now),
     adaptive: { models: {}, fluency: {} },
@@ -231,14 +233,16 @@ export function previewLookup(mode: string, itemId: string): ItemReviewState | n
  * Failures follow the gap, too. With a fixed one-in-eight failure rate the
  * calibration curve came out as noise — 54% predicted against 100% actual,
  * 85% against 53% — which looks exactly like a broken screen and would hide a
- * real regression behind an unbelievable one. Forgetting that grows with the
- * interval produces a curve someone could recognise.
+ * real regression behind an unbelievable one. A fixed half-life was the next
+ * try and read as a model 36 points off. So each item keeps the memory the
+ * scheduler itself would give it, and is forgotten at about that rate.
  */
 export function previewHistory(): (ReviewRecord & AnswerRecord)[] {
   if (isPreviewEmpty()) return [];
 
   const out: (ReviewRecord & AnswerRecord)[] = [];
   const lastSeen = new Map<string, number>();
+  const memory = new Map<string, FsrsState>();
   const POOL = 220;
 
   for (let day = 110; day >= 0; day -= 1) {
@@ -256,13 +260,15 @@ export function previewHistory(): (ReviewRecord & AnswerRecord)[] {
       const previous = lastSeen.get(itemId);
       const elapsedDays = previous === undefined ? 0 : (at - previous) / DAY;
 
-      // Recall that decays with the gap, on a half-life that varies by item, so
-      // long gaps really are the ones that get missed. Thresholded rather than
-      // sampled: a fixture has to be the same every run or a screenshot diff
-      // means nothing.
-      const halfLife = 2 + ((i * 31 + day * 7) % 11);
-      const recall = 2 ** (-elapsedDays / halfLife);
-      const roll = ((day * 977 + i * 131) % 1000) / 1000;
+      // A learner who forgets about as the model says, a little more often. The
+      // roll is a hash, not a random number: a fixture has to be the same every
+      // run or a screenshot diff means nothing.
+      const before = memory.get(itemId) ?? null;
+      const recall = before ? retrievability(elapsedDays, before.stability) * 0.97 : 1;
+      const mix = Math.sin(day * 127.1 + i * 311.7) * 43758.5453;
+      const roll = mix - Math.floor(mix);
+      const result = roll > recall ? 'fail' : 'good';
+      memory.set(itemId, reviewSkill({ state: before, result, elapsedDays }, new Date(at)).state);
 
       out.push({
         itemId,
@@ -270,7 +276,7 @@ export function previewHistory(): (ReviewRecord & AnswerRecord)[] {
         // A quiz kind per item, so an item's repeats are of one memory.
         quiz: QUIZ_MODES[(day * 13 + i * 7) % POOL % 4]!,
         mode: reviewModeFor(QUIZ_MODES[(day * 13 + i * 7) % POOL % 4]!),
-        result: previous !== undefined && roll > recall ? 'fail' : 'good',
+        result,
         elapsedDays,
       });
 
