@@ -141,7 +141,7 @@ and start from that day. `public/lookalikes/kanji.json` is precached, 126 kB.
 
 - **Kana-only words.** 1,196 words from the JLPT list the deck came from are
   written in kana only (あっさり, ドラマ). The reading question cannot be asked
-  of them, so they need a quiz change before they can come in.
+  of them, so they need a quiz change before they can come in. Plan: [KANA-WORDS-PLAN.md](KANA-WORDS-PLAN.md).
 - **A better bank source.** JMdict's bands are newspaper-shaped, which is why only
   338 of 1,072 candidates survived review. Jiten's frequency lists (CC BY-SA 4.0)
   are drawn from anime, drama and novels and would suit better; their CSV links
